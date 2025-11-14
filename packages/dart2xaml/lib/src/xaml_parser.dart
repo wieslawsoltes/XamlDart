@@ -22,6 +22,7 @@ class XamlParser {
 
   ElementNode _convertElement(XmlElement element, Uri? uri) {
     final namespace = element.name.namespaceUri ?? element.name.prefix ?? '';
+    final isDirective = element.name.prefix == 'x';
     final properties = <PropertyNode>[];
     final directives = <DirectiveNode>[];
 
@@ -60,6 +61,7 @@ class XamlParser {
       properties: properties,
       children: children,
       directives: directives,
+      isDirective: isDirective,
       location: _locationOf(element, uri),
     );
   }
@@ -116,9 +118,10 @@ class XamlParser {
             arguments: arguments,
           );
         case 'val':
+          final expr = argsString.trim();
           return ExpressionValue(
-            expression: argsString,
-            isConst: !argsString.contains('context'),
+            expression: expr,
+            isConst: expr.startsWith('const ') || !expr.contains('context'),
           );
         case 'anim':
           return AnimationValue(argsString);

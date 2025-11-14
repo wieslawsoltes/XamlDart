@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:xaml_runtime/runtime.dart';
 
 import 'viewmodels/counter_vm.dart';
 import 'ui/counter.xaml.dart';
@@ -26,11 +27,14 @@ class _CounterAppState extends State<CounterApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      home: AnimatedBuilder(
-        animation: vm,
-        builder: (context, _) => Scaffold(
+      home: BindingScope<CounterVM>(
+        vm: vm,
+        adapter: const BindingProviderAdapter<CounterVM>(),
+        child: Scaffold(
           appBar: AppBar(title: const Text('7GUIs Counter')),
-          body: buildCounter(context, vm),
+          body: Builder(
+            builder: (innerContext) => buildCounter(innerContext, vm),
+          ),
         ),
       ),
     );

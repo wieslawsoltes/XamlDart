@@ -158,8 +158,7 @@ class WidgetRegistry {
 
   /// Resolves an import URI relative to another file, convenience for CLI usage.
   static String resolveImport(String importPath, Uri baseUri) {
-    if (importPath.startsWith('package:') ||
-        importPath.startsWith('dart:')) {
+    if (importPath.startsWith('package:') || importPath.startsWith('dart:')) {
       return importPath;
     }
     final resolved = baseUri.resolve(importPath);

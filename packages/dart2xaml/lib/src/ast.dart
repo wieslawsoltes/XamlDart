@@ -54,6 +54,7 @@ class ElementNode extends XamlNode {
     this.properties = const [],
     this.children = const [],
     this.directives = const [],
+    this.isDirective = false,
     super.location = XamlLocation.unknown,
   });
 
@@ -62,9 +63,9 @@ class ElementNode extends XamlNode {
   final List<PropertyNode> properties;
   final List<XamlNode> children;
   final List<DirectiveNode> directives;
+  final bool isDirective;
 
-  String get qualifiedName =>
-      namespace.isEmpty ? name : '$namespace:$name';
+  String get qualifiedName => namespace.isEmpty ? name : '$namespace:$name';
 }
 
 /// Represents a property assignment within an element.

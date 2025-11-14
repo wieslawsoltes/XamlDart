@@ -20,14 +20,18 @@ class DartEmitter {
     );
     writer.indent();
     writer.write('return ');
-    _emitElement(element, writer);
+    _emitElement(element, writer, templateContext: null);
     writer.writeln(';');
     writer.outdent();
     writer.writeln('}');
     return writer.toString();
   }
 
-  void _emitElement(AnalyzedElement element, _CodeWriter writer) {
+  void _emitElement(
+    AnalyzedElement element,
+    _CodeWriter writer, {
+    TemplateEmissionContext? templateContext,
+  }) {
     final isConstElement = _canBeConst(element);
     final buffer = StringBuffer();
     if (isConstElement) {
@@ -44,26 +48,30 @@ class DartEmitter {
 
     for (final prop in element.properties) {
       writer.write('${prop.metadata.name}: ');
-      _emitValue(prop.value, writer);
+      _emitValue(prop.value, writer, templateContext);
       writer.writeln(',');
     }
 
     if (element.children.isNotEmpty) {
-      final childProperty =
-          element.metadata.properties['child'] ?? element.metadata.properties['children'];
+      final childProperty = element.metadata.properties['child'] ??
+          element.metadata.properties['children'];
       if (childProperty != null) {
         if (childProperty.isList) {
           writer.writeln('${childProperty.name}: [');
           writer.indent();
           for (final child in element.children) {
-            _emitElement(child, writer);
+            _emitElement(child, writer, templateContext: templateContext);
             writer.writeln(',');
           }
           writer.outdent();
           writer.writeln('],');
         } else if (element.children.length == 1) {
           writer.write('${childProperty.name}: ');
-          _emitElement(element.children.first, writer);
+          _emitElement(
+            element.children.first,
+            writer,
+            templateContext: templateContext,
+          );
           writer.writeln(',');
         }
       }
@@ -73,7 +81,11 @@ class DartEmitter {
     writer.write(')');
   }
 
-  void _emitValue(PropertyValueDescription value, _CodeWriter writer) {
+  void _emitValue(
+    PropertyValueDescription value,
+    _CodeWriter writer,
+    TemplateEmissionContext? templateContext,
+  ) {
     switch (value) {
       case LiteralPropertyValue expressionValue:
         writer.write(expressionValue.expression);
@@ -85,6 +97,40 @@ class DartEmitter {
         writer.write(bindingGenerator.wireExpression(wireValue));
       case ResourcePropertyValue resourceValue:
         writer.write(bindingGenerator.resourceExpression(resourceValue));
+      case ElementPropertyValue elementValue:
+        _emitElement(
+          elementValue.element,
+          writer,
+          templateContext: templateContext,
+        );
+      case TemplatePropertyValue templateValue:
+        final childContext = TemplateEmissionContext(
+          itemVar: templateValue.itemAlias ?? 'item',
+          indexVar: templateValue.indexAlias ?? 'index',
+        );
+        writer.write(
+          '((context, ${childContext.itemVar}, ${childContext.indexVar}) {',
+        );
+        writer.indent();
+        writer.write('return ');
+        _emitElement(
+          templateValue.template,
+          writer,
+          templateContext: childContext,
+        );
+        writer.writeln(';');
+        writer.outdent();
+        writer.write('})');
+      case TemplateBindingValue templateBinding:
+        final alias = templateBinding.kind == TemplateBindingKind.item
+            ? templateContext?.itemVar ?? 'item'
+            : templateContext?.indexVar ?? 'index';
+        if (templateBinding.propertyPath == null ||
+            templateBinding.propertyPath!.isEmpty) {
+          writer.write(alias);
+        } else {
+          writer.write('$alias.${templateBinding.propertyPath}');
+        }
     }
   }
 
@@ -130,6 +176,16 @@ class BindingCodeGenerator {
   }
 
   String _quote(String input) => "'${input.replaceAll("'", r"\'")}'";
+}
+
+class TemplateEmissionContext {
+  const TemplateEmissionContext({
+    required this.itemVar,
+    required this.indexVar,
+  });
+
+  final String itemVar;
+  final String indexVar;
 }
 
 class _CodeWriter {

@@ -18,9 +18,9 @@
    2.8 [x] Wire Flutter hot reload: ensure generated code references partial files so rebuilding XAML during `flutter run --hot` refreshes widgets without app restarts.
 
 3. [ ] **Phase 3 – Runtime Library (`packages/xaml_runtime`)**
-   3.1 [ ] Implement a lightweight runtime with `BindingContext`, `InheritedVm`, and `BindingAdapter` interfaces for ValueListenable/ChangeNotifier/Riverpod/Signals.
-   3.2 [ ] Provide resource dictionaries with `{StaticResource}` + `{DynamicResource}`, ThemeExtension integration, and change notifications via InheritedWidget.
-   3.3 [ ] Add runtime helpers for `x:If`, `x:For`, `DataTemplate`, `ItemsControl`, and builder caching (hoisting const widgets, memoizing template closures).
+   3.1 [x] Implement a lightweight runtime with `BindingContext`, `InheritedVm`, and `BindingAdapter` interfaces for ValueListenable/ChangeNotifier/Riverpod/Signals.
+   3.2 [x] Provide resource dictionaries with `{StaticResource}` + `{DynamicResource}`, ThemeExtension integration, and change notifications via InheritedWidget.
+   3.3 [x] Add runtime helpers for `x:If`, `x:For`, `DataTemplate`, `ItemsControl`, and builder caching (hoisting const widgets, memoizing template closures). (Subtasks: directive support in analyzer, runtime closures, sample update)
    3.4 [ ] Support commands (execute + canExecute listenables) and event routing wrappers (`Notification`-based) for Flutter-friendly routed events semantics.
    3.5 [ ] Deliver trigger/visual-state helpers that translate property/data triggers into animated style deltas backed by AnimationController/Tween factories.
    3.6 [ ] Document runtime integration points (how generated widgets import/use `xaml_runtime`) and ship reference docs under `docs/runtime.md`.

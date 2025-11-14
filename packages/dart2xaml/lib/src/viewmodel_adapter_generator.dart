@@ -38,7 +38,8 @@ class ViewModelAdapterGenerator {
       buffer.writeln();
     }
 
-    final valueGetters = descriptor.values.where((value) => value.getterExpression.isNotEmpty);
+    final valueGetters =
+        descriptor.values.where((value) => value.getterExpression.isNotEmpty);
     if (valueGetters.isNotEmpty) {
       buffer.writeln('@override');
       buffer.writeln('${_type('T')} getValue<T>(String path) {');
@@ -76,7 +77,8 @@ class ViewModelAdapterGenerator {
       buffer.writeln('VoidCallback command(String name) {');
       buffer.writeln('  switch (name) {');
       for (final command in descriptor.commands) {
-        buffer.writeln("    case '${command.name}': return ${command.expression};");
+        buffer.writeln(
+            "    case '${command.name}': return ${command.expression};");
       }
       buffer.writeln('    default: return super.command(name);');
       buffer.writeln('  }');

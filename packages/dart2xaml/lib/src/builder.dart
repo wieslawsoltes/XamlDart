@@ -6,8 +6,8 @@ import 'package:path/path.dart' as p;
 import '../dart2xaml.dart';
 
 Builder xamlBuilder(BuilderOptions options) {
-  final registryAsset =
-      options.config['registry'] as String? ?? 'assets/registry/flutter_core.json';
+  final registryAsset = options.config['registry'] as String? ??
+      'assets/registry/flutter_core.json';
   return _XamlBuilder(registryAsset);
 }
 

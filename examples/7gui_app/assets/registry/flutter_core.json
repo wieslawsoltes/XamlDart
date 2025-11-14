@@ -45,6 +45,16 @@
         "onPressed": { "name": "onPressed", "type": "VoidCallback", "supportsBinding": false },
         "child": { "name": "child", "type": "Widget", "isChildProperty": true }
       }
+    },
+    {
+      "tag": "XamlIf",
+      "class": "XamlIf",
+      "import": "package:xaml_runtime/runtime.dart",
+      "constFriendly": false,
+      "properties": {
+        "test": { "name": "test", "type": "bool" },
+        "child": { "name": "child", "type": "Widget", "isChildProperty": true }
+      }
     }
   ]
 }

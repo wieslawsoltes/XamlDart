@@ -1,11 +1,15 @@
 <Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterPage" x:DataType="CounterVM">
   <Column>
     <Text data="{bind path=count}" />
-    <Text data="Hi from Xaml for Flutter!" />
-    <Text data="Some magic for flutter is here!" />
     <Row>
-      <ElevatedButton onPressed="{wire method=increment}" child="{val Text('add')}" />
-      <ElevatedButton onPressed="{wire method=decrement}" child="{val Text('sub')}" />
+      <ElevatedButton onPressed="{wire method=increment}" child="{val const Text('+')}" />
+      <ElevatedButton onPressed="{wire method=decrement}" child="{val const Text('-')}" />
     </Row>
+    <x:If test="{bind path=hasCount}">
+      <Text data="Count is positive" />
+    </x:If>
+    <x:For items="{bind path=history}">
+      <Text data="{bind path=item}" />
+    </x:For>
   </Column>
 </Page>

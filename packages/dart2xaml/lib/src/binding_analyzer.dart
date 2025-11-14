@@ -1,6 +1,8 @@
 /// Analyzes binding markup into strongly typed descriptors.
 library;
 
+import 'package:collection/collection.dart';
+
 import 'ast.dart';
 import 'registry.dart';
 import 'value_coercion.dart';
@@ -89,6 +91,36 @@ class ResourcePropertyValue extends PropertyValueDescription {
   final bool isDynamic;
 }
 
+class ElementPropertyValue extends PropertyValueDescription {
+  const ElementPropertyValue(this.element);
+
+  final AnalyzedElement element;
+}
+
+enum TemplateBindingKind { item, indexValue }
+
+class TemplateBindingValue extends PropertyValueDescription {
+  const TemplateBindingValue({
+    required this.kind,
+    this.propertyPath,
+  });
+
+  final TemplateBindingKind kind;
+  final String? propertyPath;
+}
+
+class TemplatePropertyValue extends PropertyValueDescription {
+  const TemplatePropertyValue({
+    required this.template,
+    this.itemAlias,
+    this.indexAlias,
+  });
+
+  final AnalyzedElement template;
+  final String? itemAlias;
+  final String? indexAlias;
+}
+
 /// Converts parsed AST nodes into binding descriptors backed by metadata.
 class BindingAnalyzer {
   BindingAnalyzer({
@@ -100,10 +132,143 @@ class BindingAnalyzer {
   final PropertyValueCoercer coercer;
 
   AnalyzedElement analyze(XamlDocument document) {
-    return _analyzeElement(document.root);
+    return _analyzeElement(document.root, templateContext: null);
   }
 
-  AnalyzedElement _analyzeElement(ElementNode node) {
+  AnalyzedElement _analyzeElement(
+    ElementNode node, {
+    TemplateContext? templateContext,
+  }) {
+    if (node.isDirective && node.name == 'If') {
+      final propertyNode = node.properties.firstWhere(
+        (prop) => prop.name == 'test',
+        orElse: () => throw BindingAnalysisException(
+          'x:If requires a test attribute.',
+          location: node.location,
+        ),
+      );
+      final metadata = PropertyMetadata(
+        name: 'test',
+        type: 'bool',
+      );
+      final testValue = _describeValue(
+        propertyNode.value,
+        metadata,
+        propertyNode,
+        templateContext,
+      );
+      final childElements = node.children.whereType<ElementNode>().toList();
+      final analyzedChildren = childElements
+          .map((child) =>
+              _analyzeElement(child, templateContext: templateContext))
+          .toList();
+      final widgetMetadata = WidgetMetadata(
+        tagName: 'XamlIf',
+        dartClass: 'XamlIf',
+        importUri: 'package:xaml_runtime/runtime.dart',
+        properties: const {
+          'test': PropertyMetadata(name: 'test', type: 'bool'),
+          'child': PropertyMetadata(
+            name: 'child',
+            type: 'Widget',
+            isChildProperty: true,
+          ),
+        },
+      );
+      final childProperty = widgetMetadata.properties['child'];
+      final childPropertyValue =
+          analyzedChildren.isNotEmpty && childProperty != null
+              ? ElementPropertyValue(analyzedChildren.first)
+              : null;
+      return AnalyzedElement(
+        node: node,
+        metadata: widgetMetadata,
+        properties: [
+          AnalyzedProperty(
+            metadata: metadata,
+            value: testValue,
+            location: propertyNode.location,
+          ),
+          if (childProperty != null && childPropertyValue != null)
+            AnalyzedProperty(
+              metadata: childProperty,
+              value: childPropertyValue,
+              location: childElements.first.location,
+            ),
+        ],
+        children: const [],
+        name: node.directives
+            .where((directive) => directive.name == 'Name')
+            .map((directive) => (directive.value as LiteralValue).text)
+            .firstOrNull,
+      );
+    }
+    if (node.isDirective && node.name == 'For') {
+      final itemsProp = node.properties.firstWhere(
+        (prop) => prop.name == 'items',
+        orElse: () => throw BindingAnalysisException(
+          'x:For requires items attribute.',
+          location: node.location,
+        ),
+      );
+      final metadata = PropertyMetadata(
+        name: 'items',
+        type: 'Iterable<dynamic>',
+      );
+      final itemsValue =
+          _describeValue(itemsProp.value, metadata, itemsProp, templateContext);
+      final child = node.children.whereType<ElementNode>().firstOrNull;
+      final widgetMetadata = WidgetMetadata(
+        tagName: 'XamlFor',
+        dartClass: 'XamlFor',
+        importUri: 'package:xaml_runtime/runtime.dart',
+        properties: const {
+          'items': PropertyMetadata(name: 'items', type: 'Iterable<dynamic>'),
+          'builder': PropertyMetadata(
+            name: 'builder',
+            type: 'Widget',
+            isChildProperty: false,
+          ),
+        },
+      );
+      final itemAlias = _literalAttribute(node, 'as');
+      final indexAlias = _literalAttribute(node, 'index');
+      TemplatePropertyValue? builderValue;
+      final builderProperty = widgetMetadata.properties['builder'];
+      if (builderProperty != null && child != null) {
+        final templateElement = _analyzeElement(
+          child,
+          templateContext: TemplateContext(
+            itemAlias: itemAlias ?? 'item',
+            indexAlias: indexAlias ?? 'index',
+          ),
+        );
+        builderValue = TemplatePropertyValue(
+          template: templateElement,
+          itemAlias: itemAlias ?? 'item',
+          indexAlias: indexAlias ?? 'index',
+        );
+      }
+      return AnalyzedElement(
+        node: node,
+        metadata: widgetMetadata,
+        properties: [
+          AnalyzedProperty(
+            metadata: metadata,
+            value: itemsValue,
+            location: itemsProp.location,
+          ),
+          if (builderProperty != null && builderValue != null)
+            AnalyzedProperty(
+              metadata: builderProperty,
+              value: builderValue,
+              location: child?.location ?? node.location,
+            ),
+        ],
+        children: const [],
+        name: null,
+      );
+    }
     final widgetMetadata = registry[node.name];
     if (widgetMetadata == null) {
       throw BindingAnalysisException(
@@ -130,7 +295,8 @@ class BindingAnalyzer {
           location: property.location,
         );
       }
-      final analyzedValue = _describeValue(property.value, metadata, property);
+      final analyzedValue =
+          _describeValue(property.value, metadata, property, templateContext);
       properties.add(
         AnalyzedProperty(
           metadata: metadata,
@@ -142,7 +308,7 @@ class BindingAnalyzer {
 
     final children = node.children
         .whereType<ElementNode>()
-        .map(_analyzeElement)
+        .map((child) => _analyzeElement(child, templateContext: templateContext))
         .toList();
 
     return AnalyzedElement(
@@ -154,12 +320,32 @@ class BindingAnalyzer {
     );
   }
 
+  String? _literalAttribute(ElementNode node, String name) {
+    final property =
+        node.properties.firstWhereOrNull((prop) => prop.name == name);
+    if (property == null) {
+      return null;
+    }
+    final value = property.value;
+    if (value is LiteralValue && value.text.isNotEmpty) {
+      return value.text;
+    }
+    return null;
+  }
+
   PropertyValueDescription _describeValue(
     XamlValue value,
     PropertyMetadata metadata,
     PropertyNode property,
+    TemplateContext? templateContext,
   ) {
     if (value is BindingValue) {
+      final templateBinding = templateContext == null
+          ? null
+          : _resolveTemplateBinding(value.binding, templateContext);
+      if (templateBinding != null) {
+        return templateBinding;
+      }
       if (!metadata.supportsBinding) {
         throw BindingAnalysisException(
           'Property ${metadata.name} does not support bindings.',
@@ -195,4 +381,37 @@ class BindingAnalyzer {
       location: property.location,
     );
   }
+
+  TemplateBindingValue? _resolveTemplateBinding(
+    BindingExpression binding,
+    TemplateContext context,
+  ) {
+    TemplateBindingValue? matchAlias(String? alias, TemplateBindingKind kind) {
+      if (alias == null || alias.isEmpty) {
+        return null;
+      }
+      if (binding.path == alias) {
+        return TemplateBindingValue(kind: kind);
+      }
+      final prefix = '$alias.';
+      if (binding.path.startsWith(prefix)) {
+        final remainder = binding.path.substring(prefix.length);
+        return TemplateBindingValue(
+          kind: kind,
+          propertyPath: remainder,
+        );
+      }
+      return null;
+    }
+
+    return matchAlias(context.itemAlias, TemplateBindingKind.item) ??
+        matchAlias(context.indexAlias, TemplateBindingKind.indexValue);
+  }
+}
+
+class TemplateContext {
+  const TemplateContext({this.itemAlias, this.indexAlias});
+
+  final String? itemAlias;
+  final String? indexAlias;
 }

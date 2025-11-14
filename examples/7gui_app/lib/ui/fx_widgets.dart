@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:xaml_runtime/resource_scope.dart';
 
 class FxPage extends StatelessWidget {
   const FxPage({super.key, this.child});
@@ -7,7 +8,10 @@ class FxPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold( body: child );
+    return ResourceScope(
+      dictionary: ResourceDictionary(),
+      child: Scaffold(body: child),
+    );
   }
 }
 
