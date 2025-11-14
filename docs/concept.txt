@@ -1,0 +1,3074 @@
+Skip to content
+Chat history
+
+You said:
+I want add full xaml support for flutter. Similar capabilities like WPF or Avalonia. 
+ChatGPT said:
+Request for GPT-5 Pro
+Reasoned for 4m 25s
+Ambitious—but doable. “Full XAML support” in Flutter (parity with WPF/Avalonia) means far more than an XML syntax: you need object mapping, a property system, data binding/MVVM, templates, styles/resources, triggers, commands, routed events, animations, and design‑time tooling. Below is a concrete blueprint that gets you there in stages, with pragmatic Flutter‑native choices and code‑gen where it matters for performance.
+
+0) Reality check & guiding principles
+You can reuse XAML semantics (object mapping, {Binding}, {StaticResource}, attached properties, etc.). Microsoft documents XAML’s object mapping in an open spec, which you can implement clean‑room. 
+Microsoft Learn
+
+Don’t use dart:mirrors. Flutter disables runtime reflection; plan on static analysis + code generation (build_runner/source_gen) or a narrowly scoped “reflectable” approach. 
+Stack Overflow
++2
+Dart
++2
+
+Prefer compile‑time over runtime: Generate Dart from XAML for speed, tree‑shaking, and smaller binaries. Use a small runtime only for binding, resources, and templating.
+
+Leverage existing Flutter widgets; only build shims for XAML concepts (e.g., Grid row/col with a package). flutter_layout_grid gives you “star/Flex” sizing (1.fr) and spanning—great match for WPF’s Grid. 
+Dart packages
+
+Licensing: XAML semantics are implementable; take inspiration from open XAML frameworks: Avalonia (MIT) and Uno Platform (Apache‑2.0). 
+avaloniaui.net
++1
+
+1) Architecture at a glance
+Two viable approaches (you can support both):
+
+Compile‑time XAML → Dart (recommended for apps)
+
+XAML files are parsed into an AST, validated, then compiled into Dart widget code + a small binding/runtime layer.
+
+Pros: best performance, hot reload works well, tree‑shakable, zero XML parsing at runtime.
+
+Cons: dynamic server‑driven UI is harder.
+
+Runtime XAML/XML engine (for plugins/prototyping)
+
+Parse XML at runtime and build widget trees via a registry.
+
+Pros: server‑driven UIs, A/B experiments.
+
+Cons: slower startup, larger runtime.
+
+There are existing experiments to learn from (not production‑grade): xml_layout, xml_widget, dynamic_widget/json_dynamic_widget, and a small “XAML‑ish for Flutter” repo (Puzzle). These validate feasibility and show trade‑offs. 
+GitHub
++4
+Dart packages
++4
+Dart packages
++4
+
+2) Subsystems you need to build
+A) Parser & Object Mapping
+Namespaces & types: Support xmlns, x:Class, x:Name, x:Key, x:Type, x:Reference.
+
+Type resolution: Map XML names to constructors in a Widget Registry (e.g., fx:Text → Text, fx:Button → ElevatedButton).
+
+Attributes to properties: Convert attribute strings to strongly typed Dart values (colors, thickness, enums). Follow the XAML object mapping rules. 
+Microsoft Learn
+
+B) Property System (DP/attached properties semantics)
+Flutter widgets are immutable; implement DP‑like semantics in your XAML runtime layer, not by modifying Flutter.
+
+Attached properties: e.g., Grid.Row, Grid.Column map to wrapper widgets (like GridPlacement) or parameters for LayoutGrid. 
+Dart packages
+
+Keep a PropertyMetadata table per “XAML control” (which wraps/creates one or more Flutter widgets).
+
+C) Binding & MVVM
+Implement {Binding Path=…, Mode=OneWay|TwoWay, Converter=…} with:
+
+ViewModel: ChangeNotifier for whole‑tree rebuilds, or ValueListenable/signals per property for fine‑grained updates.
+
+Generated bindings: Use build_runner/source_gen to generate strongly‑typed accessors—no runtime mirrors. 
+Dart
++1
+
+Two‑way: wire TextEditingController/events back to VM.
+
+Converters: simple interface with optional parameter and culture.
+
+D) Resources, Styles, Templates
+ResourceDictionary with {StaticResource} and {DynamicResource}. Dynamic resources trigger rebuilds via InheritedWidget.
+
+Styles: type‑targeted setters (like WPF). Merge with Flutter’s ThemeData where possible.
+
+DataTemplate & ItemsControl: template functions compiled to Dart builders; ItemsControl maps to ListView.builder, GridView, etc.
+
+ControlTemplate: define “templated widgets” with named parts and default templates; override via XAML.
+
+E) Triggers & Visual State
+Property/Data triggers: when predicate changes, apply setters. Implement via Listenable and conditional rebuild.
+
+VisualStateManager: encode as small state machine that applies style deltas.
+
+F) Commands & Routed Events
+ICommand analogue: Command(execute, canExecuteListenable); bind onPressed and enabled state.
+
+Routed events: simulate with Flutter’s Notification/NotificationListener and a lightweight routing layer.
+
+G) Animations
+Storyboards → AnimationController/Tween codegen. Define a XAML grammar for animations and compile to Dart animations.
+
+H) Layouts
+Panels:
+
+Grid → flutter_layout_grid (star sizing via .fr, spans, named areas). 
+Dart packages
+
+StackPanel → Column/Row with spacing/shims.
+
+DockPanel/Canvas → thin layout widgets you implement.
+
+Wrap/UniformGrid → Flutter Wrap or simple custom.
+
+I) Tooling
+build_runner builder watching lib/**/*.xaml → emits *.g.dart. 
+Dart
+
+VS Code extension: XAML syntax + completion from your registry JSON.
+
+DevTools integration: give every generated widget a Key with x:Name for inspection.
+
+3) MVP feature set (good first milestone)
+Compile‑time XAML → Dart, with namespaces + object mapping.
+
+Bindings: {Binding Path=Foo}, OneWay + TwoWay (TextBox), converters.
+
+Resources: {StaticResource}, app/page‑scoped dictionaries.
+
+Layouts: Grid (via flutter_layout_grid), StackPanel (Row/Column), Border, ScrollViewer (SingleChildScrollView). 
+Dart packages
+
+Commands on buttons.
+
+DataTemplate on simple ItemsControl → ListView.builder.
+
+Styles (type + key), minimal triggers.
+
+4) A tiny end‑to‑end illustration
+4.1 XAML (your dialect, e.g., fx:)
+<Page xmlns="http://xflutter.dev/fx"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      x:Class="counter/CounterPage"
+      x:DataType="CounterVM">
+
+  <fx:Scaffold>
+    <fx:AppBar Title="{Binding Title}" />
+    <fx:Column Padding="16" Spacing="12">
+      <fx:Text Text="{Binding Count}" />
+      <fx:Row Spacing="8">
+        <fx:Button Content="+" Command="{Binding Increment}" />
+        <fx:Button Content="-" Command="{Binding Decrement}" IsEnabled="{Binding CanDecrement}" />
+      </fx:Row>
+
+      <fx:Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+        <fx:Text Grid.Row="0" Grid.Column="0" Text="Name" />
+        <fx:TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Name, Mode=TwoWay}" />
+        <fx:Text Grid.Row="1" Grid.Column="0" Text="Email" />
+        <fx:TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Email, Mode=TwoWay}" />
+      </fx:Grid>
+    </fx:Column>
+  </fx:Scaffold>
+</Page>
+4.2 ViewModel (no mirrors; change‑notifier + listenables)
+class CounterVM with ChangeNotifier {
+  final count = ValueNotifier<int>(0);
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+
+  late final Command increment;
+  late final Command decrement;
+  late final ValueListenable<bool> canDecrement;
+
+  CounterVM() {
+    increment = Command(() => count.value++);
+    canDecrement = count.map((v) => v > 0);
+    decrement = Command(() { if (count.value > 0) count.value--; },
+                        canExecute: canDecrement);
+  }
+
+  String get title => 'Count ${count.value}';
+  int get Count => count.value;
+  String get Name => nameController.text;
+  set Name(String v) { if (v != nameController.text) { nameController.text = v; notifyListeners(); } }
+  String get Email => emailController.text;
+  set Email(String v) { if (v != emailController.text) { emailController.text = v; notifyListeners(); } }
+}
+
+// helpers
+extension MapListenable<T> on ValueListenable<T> {
+  ValueNotifier<R> map<R>(R Function(T) f) {
+    final out = ValueNotifier<R>(f(value));
+    addListener(() => out.value = f(value));
+    return out;
+  }
+}
+
+class Command {
+  final VoidCallback execute;
+  final ValueListenable<bool>? canExecute;
+  Command(this.execute, {this.canExecute});
+}
+4.3 Generated Dart (conceptual sketch)
+Your codegen would emit something like:
+
+Widget buildCounterPage(CounterVM vm) {
+  return Scaffold(
+    appBar: AppBar(title: AnimatedBuilder(
+      animation: vm, // or a ValueListenableBuilder on a specific listenable
+      builder: (_, __) => Text(vm.title),
+    )),
+    body: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(children: [
+        ValueListenableBuilder<int>(
+          valueListenable: vm.count,
+          builder: (_, v, __) => Text('$v'),
+        ),
+        Row(children: [
+          ElevatedButton(onPressed: vm.increment.execute, child: const Text('+')),
+          ValueListenableBuilder<bool>(
+            valueListenable: vm.canDecrement,
+            builder: (_, enabled, __) => ElevatedButton(
+              onPressed: enabled ? vm.decrement.execute : null,
+              child: const Text('-'),
+            ),
+          ),
+        ]),
+        // Grid via flutter_layout_grid
+        LayoutGrid(
+          columnSizes: [auto, 1.fr],
+          rowSizes: [auto, auto],
+          children: [
+            const Text('Name').withGridPlacement(columnStart: 0, rowStart: 0),
+            TextField(
+              controller: vm.nameController,
+              onChanged: (s) => vm.Name = s,
+            ).withGridPlacement(columnStart: 1, rowStart: 0),
+            const Text('Email').withGridPlacement(columnStart: 0, rowStart: 1),
+            TextField(
+              controller: vm.emailController,
+              onChanged: (s) => vm.Email = s,
+            ).withGridPlacement(columnStart: 1, rowStart: 1),
+          ],
+        ),
+      ]),
+    ),
+  );
+}
+5) Mapping guide (XAML → Flutter)
+XAML concept	Flutter mapping
+Grid with star sizing	flutter_layout_grid with .fr, spans, named areas. 
+Dart packages
+StackPanel	Column / Row (+ spacing shim)
+Border	Container(decoration: BoxDecoration(...))
+ScrollViewer	SingleChildScrollView / ListView
+ItemsControl + DataTemplate	ListView.builder + generated item builder
+Dependency properties	Runtime property store + code‑gen setters (widgets stay immutable)
+Attached props (Grid.Row)	Wrapper/placement widget parameters
+{Binding}, converters	Generated accessors + ValueListenableBuilder/AnimatedBuilder
+{StaticResource}, {DynamicResource}	Inherited resource dictionary (+ change notifications)
+Commands	Command wrapper (execute + canExecute listenable)
+Triggers/VisualState	Condition → apply style deltas or swap subtree
+Storyboards	Code‑gen to AnimationController/Tween graph
+6) Tooling & developer experience
+Codegen: a build_runner builder that watches .xaml, emits .g.dart files, and reuses hot‑reload. 
+Dart
+
+Schema & completion: generate a JSON schema from your Widget Registry; a VS Code extension provides IntelliSense for tags/attributes.
+
+Inspector: generate Key('x:Name') for widgets so Flutter DevTools can correlate XAML names.
+
+Testing: golden tests from XAML with a fixture VM.
+
+7) What already exists (for research/borrowing ideas)
+flutter_layout_grid for Grid/star sizing and placement. 
+Dart packages
+
+Runtime XML/UI attempts: xml_layout, xml_widget (AGPL), dynamic_widget/json_dynamic_widget (JSON). These show registry patterns, dynamic builds, and performance trade‑offs. 
+Dart packages
++3
+Dart packages
++3
+Dart packages
++3
+
+A small XAML‑for‑Flutter experiment (“Puzzle”) that compiles a XAML‑ish dialect to Dart; it demonstrates one compile‑time route. 
+GitHub
+
+Open XAML frameworks: Avalonia (MIT) and Uno Platform (Apache‑2.0) for semantics and inspiration. 
+avaloniaui.net
++1
+
+8) Risks & mitigations
+Performance: Prefer compile‑time generation; keep the runtime thin.
+
+No mirrors: Use source_gen/reflectable for property access; do not depend on dart:mirrors. 
+Stack Overflow
+
+Feature parity gaps: WPF’s routed events/3D/virtualization don’t map 1:1. Start with the 80% surface used in typical business apps; document deltas.
+
+Third‑party widgets: Extend your registry with adapters; allow custom factories and converters.
+
+9) Concrete next steps
+Define your dialect: namespaces, base controls (Text, Button, Column/Row, Grid, Border, ScrollViewer), binding syntax, resources.
+
+Widget Registry: YAML/JSON describing tag → constructor mapping + property metadata.
+
+Parser & AST: XML → IR with nodes for Object, Property, Binding, MarkupExtension.
+
+Code generator: AST → Dart widgets; emit .g.dart; integrate with build_runner. 
+Dart
+
+Binding runtime: minimal BindingContext, converters, Command.
+
+Resources: dictionary + {StaticResource}; later add {DynamicResource}.
+
+Templates: compile DataTemplates into builder closures.
+
+Grid: integrate flutter_layout_grid and map Grid.Row/Column etc. 
+Dart packages
+
+Triggers/VisualState: start with simple property triggers (bool/equality).
+
+VS Code proto: syntax highlighting + basic completion from the registry.
+
+FAQ
+Is “full” parity with WPF possible?
+Not literally—the rendering and event systems differ. But you can deliver functional equivalence for mainstream app UIs (layouts, binding, templates, styles, commands, animations).
+
+Can I base my work on an existing repo?
+You can study/borrow ideas from Puzzle or XML/JSON dynamic UI packages, then build a robust compile‑time pipeline. Check licenses (MIT/Apache/AGPL). 
+GitHub
++2
+Dart packages
++2
+
+If you’d like, I can sketch the file/folder layout for the code generator and a minimal build.yaml, plus the Widget Registry schema—then you can bootstrap the repo and start compiling your first XAML page into Dart.
+
+You said:
+We want map xaml idiomatic flutter object and not follow WPF/Avalonia naming, for other parts we want full compile time dart generators xaml to dart so we end with best code gen output. For other xaml functionality best to map to dart idiomatic concepts. 
+ChatGPT said:
+Request for GPT-5 Pro
+Reasoned for 4m 48s
+Great—so we’ll design a Flutter‑first XAML dialect that:
+
+uses Flutter widget and property names as tags/attributes (no WPF/Avalonia naming),
+
+compiles entirely at build time from XAML → optimal Dart, and
+
+maps “XAML features” (binding, resources, templates, triggers, etc.) onto idiomatic Flutter concepts (Theme/ThemeExtensions, ValueListenable, builder closures, Navigator 2.0, etc.).
+
+Below is a concrete spec + generator plan you can implement as a new package (I’ll call it fx for brevity).
+
+1) Dialect principles
+Tags = Flutter classes
+<Scaffold>, <AppBar>, <Row>, <Column>, <Text>, <ElevatedButton>, <ListView>, <GridView>, <Card>, <Container>, <Icon>, <Padding>, <ClipRRect>, etc.
+For 3p widgets, use their real class names: <LayoutGrid>, <GoRouter>, etc. (optional).
+
+Attributes = real Flutter property names
+padding, margin, onPressed, controller, scrollDirection, mainAxisAlignment, crossAxisAlignment, itemBuilder, etc.
+
+Namespaces
+
+xmlns="urn:flutter": Flutter core + Material.
+
+xmlns:x="urn:fx": XAML meta features (x:Name, x:Key, x:DataType, x:If, x:For, etc.).
+
+Optional package namespace: xmlns:pkg="package:some_pkg" for 3p widgets to disambiguate when needed.
+
+Markup extensions (Flutter‑centric)
+
+{bind path=… [mode=OneWay|TwoWay] [to=listen|vm] [converter=…]}
+
+{res key=…} (resources)
+
+{val expr=…} (compile‑time constant expressions; emits const when possible)
+
+{wire method=… [args=…]} (event → VM method or top‑level function)
+
+{anim …} (compile storyboard → AnimationController/Tween)
+
+{theme prop=…} (read from Theme/ThemeExtension at build time when const, else runtime read)
+
+We keep the XAML feel ({…}) but the semantics are Flutter.
+
+2) What the generator outputs (goals)
+No runtime XML parser. Only a small runtime for bindings/resources/triggers.
+
+Const‑first code. Prefer const constructors, fold constants, and inline static values.
+
+Minimal wrappers. Emit the exact Flutter widget tree; avoid “framework shells.”
+
+Typed bindings. Strongly‑typed access to your ViewModel; watchers are ValueListenable/ChangeNotifier.
+
+Keys & debug names. Respect x:Name → Key('…') for DevTools.
+
+3) Example (input → output)
+3.1 XAML (Flutter‑first)
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="pages/CounterPage" x:DataType="CounterVM">
+  <Scaffold>
+    <appBar>
+      <AppBar title="{bind path=title}" />
+    </appBar>
+
+    <body>
+      <Padding padding="{val EdgeInsets.all(16)}">
+        <Column mainAxisSize="min" childrenSpacing="{val 12}">
+          <Text data="{bind path=count}" style="{val TextStyle(fontSize: 32)}" />
+
+          <Row childrenSpacing="{val 8}">
+            <ElevatedButton onPressed="{wire method=increment}" child="{val Text('+')}" />
+            <ElevatedButton 
+              onPressed="{wire method=decrement}" 
+              enabled="{bind path=canDecrement}" 
+              child="{val Text('-')}" />
+          </Row>
+
+          <Row childrenSpacing="{val 8}">
+            <Text data="Name" />
+            <Expanded>
+              <TextField
+                controller="{bind path=nameController, mode=TwoWay}" />
+            </Expanded>
+          </Row>
+
+          <x:If test="{bind path=showEmail}">
+            <Row childrenSpacing="{val 8}">
+              <Text data="Email" />
+              <Expanded>
+                <TextField controller="{bind path=emailController, mode=TwoWay}" />
+              </Expanded>
+            </Row>
+          </x:If>
+        </Column>
+      </Padding>
+    </body>
+  </Scaffold>
+</Page>
+3.2 Generated Dart (abridged sketch)
+class CounterPage extends StatelessWidget {
+  final CounterVM vm;
+  const CounterPage(this.vm, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // appBar title bound to vm.title (ChangeNotifier on vm)
+    final appBar = AppBar(
+      title: AnimatedBuilder(
+        animation: vm,
+        builder: (_, __) => Text(vm.title),
+      ),
+    );
+
+    return Scaffold(
+      appBar: appBar,
+      body: const Padding(
+        padding: EdgeInsets.all(16),
+        child: _Body(),
+      ),
+    );
+  }
+}
+
+// Split out body to enable consts and small rebuild scopes
+class _Body extends StatelessWidget {
+  const _Body();
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = InheritedVm.of<CounterVM>(context); // tiny runtime helper
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ValueListenableBuilder<int>(
+          valueListenable: vm.count,
+          builder: (_, v, __) => Text('$v', style: const TextStyle(fontSize: 32)),
+        ),
+        Row(children: [
+          ElevatedButton(onPressed: vm.increment, child: const Text('+')),
+          ValueListenableBuilder<bool>(
+            valueListenable: vm.canDecrement,
+            builder: (_, enabled, __) =>
+              ElevatedButton(onPressed: enabled ? vm.decrement : null, child: const Text('-')),
+          ),
+        ]),
+        Row(children: [
+          const Text('Name'),
+          Expanded(
+            child: TextField(
+              controller: vm.nameController, // TwoWay: controller drives VM; setters generated
+            ),
+          ),
+        ]),
+        // x:If => codegen to listenable guard + builder
+        ListenableBuilder(
+          listenable: vm, // or a specific listenable
+          builder: (_, __) => vm.showEmail
+              ? Row(children: [
+                  const Text('Email'),
+                  Expanded(child: TextField(controller: vm.emailController)),
+                ])
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+Note how properties and event names are exactly Flutter’s (onPressed, enabled, style, etc.). Bindings are expressed via ValueListenableBuilder/AnimatedBuilder—idiomatic Flutter.
+
+4) Binding model (Flutter‑idiomatic)
+Supported VM shapes (pluggable):
+
+ChangeNotifier for coarse rebuilds (cheap and built‑in).
+
+ValueListenable<T> for fine‑grained fields (count, canDecrement).
+
+(Optional adapters for Riverpod or Signals can be added behind a common Binder interface.)
+
+Modes:
+
+OneWay (default): rebuilds UI when source changes.
+
+TwoWay: supported where Flutter has controllers or callbacks (e.g., TextField.controller, Switch.value + onChanged). Generator wires both directions.
+
+Events (wire):
+{wire method=increment} generates onPressed: vm.increment. If the target expects ValueChanged<T>, generator emits a closure calling vm.updateX(value) or the named VM method with the argument.
+
+Converters:
+Pure Dart functions with signature (dynamic v, {dynamic param, BuildContext? ctx}) → T. Generator inlines simple constant conversions and hoists others into top‑level const where possible.
+
+5) Resources & theming (map to Flutter)
+ResourceDictionary → Theme/ThemeExtension
+
+{res key=AppSpacing.sm} maps to a ThemeExtension<AppSpacing>; generator emits Theme.of(context).extension<AppSpacing>()!.sm.
+
+Static, constant resources used in constant contexts are folded into literals to avoid runtime lookups.
+
+x:Resources per page becomes private consts in the generated file when all entries are compile‑time constants.
+
+Dynamic resources (rare): small runtime with InheritedWidget to notify dependents.
+
+6) Templates & lists (Flutter builders)
+Item templates compile into builder closures with typed locals:
+
+<ListView items="{bind path=people}">
+  <x:ItemTemplate x:DataType="Person">
+    <ListTile title="{bind path=name}" subtitle="{bind path=email}" />
+  </x:ItemTemplate>
+</ListView>
+Generates:
+
+ListView.builder(
+  itemCount: vm.people.length,
+  itemBuilder: (_, i) {
+    final Person item = vm.people[i];
+    return ListTile(title: Text(item.name), subtitle: Text(item.email));
+  },
+)
+Group templates map to SliverList/CustomScrollView when you use <CustomScrollView> in XAML.
+
+7) Triggers & visual states (Flutter way)
+x:If / x:Switch compile to listenable guards and ternaries (no heavy trigger system).
+
+Visual states become style deltas applied via AnimatedDefaultTextStyle, AnimatedContainer, AnimatedSwitcher (generator chooses the minimal implicit animation needed).
+
+Example:
+
+<x:If test="{bind path=isLoading}">
+  <CircularProgressIndicator />
+</x:If>
+<x:Else>
+  <ElevatedButton onPressed="{wire method=submit}" child="{val Text('Submit')}" />
+</x:Else>
+→ Emits a single ListenableBuilder with a ternary and optional AnimatedSwitcher.
+
+8) Navigation
+You define routes in XAML (optional) and the generator emits either Navigator 2.0 route tables or go_router configs:
+
+<x:Routes>
+  <x:Route path="/" page="HomePage" />
+  <x:Route path="/detail" page="DetailPage" />
+</x:Routes>
+→ Generates typed routes and helper methods:
+
+GoRouter(
+  routes: [GoRoute(path: '/', builder: (_, __) => HomePage(vm)), ...]
+);
+9) Property value grammar (constant‑friendly)
+The generator accepts Flutter expressions inside {val …} and will:
+
+accept literal shorthands for common types:
+
+Colors: #RRGGBB, #AARRGGBB → const Color(0xAARRGGBB)
+
+EdgeInsets: 16, 16,8, 8,16,8,16 → EdgeInsets constructors
+
+Duration: 300ms, 1.2s → Duration(milliseconds: 300), etc.
+
+Icons & text styles: Icons.add, FontWeight.w600, TextStyle(fontSize: 16)
+
+inline const constructors wherever allowed.
+
+If no {val …} is used and the attribute is a simple literal, the generator tries to parse into a constant automatically.
+
+10) Files, registry, and codegen pipeline
+File types
+
+lib/**/*.fxaml (or .xaml if you prefer) → compiled to *.fx.g.dart
+
+Optional: lib/xaml_registry.yaml describing 3p widgets (class name, import, property metadata).
+
+Registry
+
+The generator ships with metadata for Flutter core/Material widgets.
+
+You can extend it via annotations or YAML:
+
+widgets:
+  - class: LayoutGrid
+    import: 'package:flutter_layout_grid/flutter_layout_grid.dart'
+    props:
+      columnSizes: LayoutGridColumnSizes
+      rowSizes: LayoutGridRowSizes
+      children: List<Widget>
+Build steps
+
+Parse XML to AST → validate tags/props against registry.
+
+Resolve bindings against x:DataType (Dart type) using analyzer; emit type‑checked accessors.
+
+Lower to a Dart IR that mirrors Flutter widgets + control flow nodes (If, For, Switch).
+
+Optimize:
+
+constant folding & sharing,
+
+remove empty containers,
+
+flatten single‑child widgets (Padding(Column) stays, but e.g. Container() without properties is dropped),
+
+collapse nested Column/Row when safe (spacing preserved if explicitly set).
+
+Emit code:
+
+deterministic order, small helper widgets for sections to maximize const.
+
+generate InheritedVm (or use Provider) to hand the VM to deep trees with zero extra boilerplate.
+
+Tooling
+
+build_runner builder with incremental rebuilds.
+
+Diagnostics: friendly error spans with source locations (<Text data="{bind path=foo}"> unknown path).
+
+VS Code extension: XML completion from the registry and your Dart model (for x:DataType).
+
+11) Minimal runtime (tiny, testable)
+InheritedVm<T>: Provides the VM to descendants with optional listenable.
+
+ListenableBuilder: Thin wrapper (like AnimatedBuilder) used when we need to rebuild on ChangeNotifier.
+
+ResourceProvider: InheritedWidget for dynamic resources (rare).
+
+Everything else is compile‑time.
+
+12) ViewModel patterns (clean, Flutter‑y)
+class CounterVM with ChangeNotifier {
+  final count = ValueNotifier<int>(0);
+  final canDecrement = ValueNotifier<bool>(false);
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+
+  String get title => 'Count ${count.value}';
+  bool get showEmail => emailController.text.isNotEmpty;
+
+  void increment() {
+    count.value++;
+    canDecrement.value = count.value > 0;
+    notifyListeners(); // for title/showEmail
+  }
+
+  void decrement() {
+    if (count.value == 0) return;
+    count.value--;
+    canDecrement.value = count.value > 0;
+    notifyListeners();
+  }
+}
+The generator prefers ValueListenable for fields that change frequently and ChangeNotifier as a coarse invalidation for derived getters.
+
+13) Testing strategy
+Golden tests from XAML: the tool emits a pumpWidget() helper for each page; snapshot like any Flutter test.
+
+Binding tests: generator exposes small helpers (_bind(vm).count) to assert wiring.
+
+Perf checks: build counts and rebuild scopes via debugPrintRebuildDirtyWidgets toggled in generated code (debug only).
+
+14) Migration & 3p interop
+You can drop any Flutter widget into XAML as long as it’s in the registry.
+
+For complex properties (e.g., SliverChildBuilderDelegate), expose XAML templates that compile to the appropriate builder delegates.
+
+For packages with function‑typed constructors, add a small adapter class and register that instead.
+
+15) Implementation milestones
+M0 – Parser & registry
+
+XML → AST, Flutter core registry, attribute type coercion, const folding.
+
+M1 – Widgets & bindings
+
+Build core: Text, Buttons, Row/Column, Padding, Container, Icon, ListView, GridView, AppBar/Scaffold.
+
+{bind}, {val}, {wire}; x:Name, x:DataType.
+
+M2 – Control flow & templates
+
+x:If, x:Else, x:For items=… as=… → builders and loops.
+
+x:ItemTemplate → builder closures.
+
+M3 – Resources & theming
+
+ThemeExtension mapping, {res} resolution, page‑level resources.
+
+M4 – Animations
+
+{anim} → AnimationController/Tween, implicit animations.
+
+M5 – Navigation
+
+Optional route DSL → Navigator 2.0 or go_router config.
+
+M6 – VS Code support
+
+Completions, quick‑fixes, go‑to source from generated code to XAML span.
+
+16) A few practical rules for “best code‑gen output”
+Prefer const constructors; hoist constant children into static finals for reuse.
+
+Don’t wrap AnimatedBuilder/ValueListenableBuilder if the child can be const and the animation only touches a small leaf.
+
+Avoid generating helper widgets unless they unlock consts or smaller diff scopes.
+
+Emit named parameters in the same order as Flutter constructors to keep diffs legible.
+
+When two‑way binding uses controllers, recycle controllers owned by the VM (never allocate them in the widget).
+
+TL;DR
+Tags/props are Flutter’s, not WPF/Avalonia’s.
+
+Everything compiles to clean, const‑friendly Dart; no runtime parser.
+
+Bindings/templates/resources map to idiomatic Flutter primitives and patterns.
+
+If you’d like, I can generate:
+
+a starter repo layout (packages: fx_codegen, fx_runtime, fx_vscode),
+
+a sample build.yaml,
+
+and two working examples (Counter, Master–Detail) using this dialect—so you can flutter run and inspect the produced *.fx.g.dart.
+
+You said:
+Can we also make xaml loadable during runtime ? If so prototype design and sample code.
+ChatGPT said:
+
+Thought for 4m 54s
+Yes—you can support runtime‑loadable XAML alongside your compile‑time generator. The trick is to keep the runtime engine small, safe, and Flutter‑idiomatic, and lean on a Binding Adapter so you don’t need reflection (dart:mirrors). Below is a pragmatic prototype design and a minimal working sample you can drop into a Flutter app. It parses a subset of your Flutter‑first XAML dialect at runtime (tags and props use Flutter names), supports {bind} for OneWay/TwoWay, {wire} for events, and composes real Flutter widgets.
+Runtime engine: design overview
+Goals
+Load XAML from string/asset/network → build a widget tree at runtime.
+Keep the dialect Flutter‑first: tags are actual Flutter class names (Scaffold, AppBar, Text, ElevatedButton, Row, Column, Padding, TextField, etc.).
+Support bindings without reflection via a tiny, pluggable BindingAdapter<TVM>.
+Provide TwoWay for text fields, OneWay for any ValueListenable<T>.
+Keep the runtime small; anything complex should still favor compile‑time generation.
+Key pieces
+Registry – maps tag names → builder functions (e.g., "Text" → buildText).
+Parser – uses package:xml to build a simple node tree (tag, attributes, children).
+Value decoding – parses strings → Dart values (colors, doubles, padding, enums).
+Markup extensions – parse:
+{bind path=foo [mode=TwoWay]}
+{wire method=increment}
+(Optionally later: {res key=…}, {if …}, etc.)
+BindingAdapter – bridges string paths/methods to your VM without reflection:
+listen<T>(vm, 'count') → ValueListenable<T>
+get<T>(vm, 'name') → T
+set<T>(vm, 'name', value)
+call(vm, 'increment', args)
+Controller cache – for TwoWay bindings (e.g., TextField), keep/reuse TextEditingController by (vm, path).
+You can generate the BindingAdapter at compile time (source_gen) for each VM, and the runtime loader simply uses it—giving you type‑safety and speed without mirrors.
+Prototype: minimal code
+Add dependencies in pubspec.yaml
+dependencies:
+  xml: ^6.5.0
+1) Binding adapter (no reflection)
+/// A small interface the runtime uses to interact with your ViewModel.
+abstract class FxBindingAdapter<TVm> {
+  ValueListenable<dynamic>? listen(TVm vm, String path);
+  dynamic get(TVm vm, String path);
+  void set(TVm vm, String path, dynamic value);
+  void call(TVm vm, String methodName, [List<dynamic> args = const []]);
+}
+Example VM + a hand-written adapter (you can codegen this later):
+class CounterVM with ChangeNotifier {
+  final count = ValueNotifier<int>(0);
+  final canDecrement = ValueNotifier<bool>(false);
+  final name = ValueNotifier<String>('');
+  String get title => 'Count ${count.value}';
+
+  void increment() {
+    count.value++;
+    canDecrement.value = count.value > 0;
+    notifyListeners(); // for title
+  }
+  void decrement() {
+    if (count.value == 0) return;
+    count.value--;
+    canDecrement.value = count.value > 0;
+    notifyListeners();
+  }
+}
+
+class CounterBindingAdapter extends FxBindingAdapter<CounterVM> {
+  @override
+  ValueListenable<dynamic>? listen(CounterVM vm, String path) {
+    switch (path) {
+      case 'count': return vm.count;
+      case 'canDecrement': return vm.canDecrement;
+      case 'name': return vm.name;
+      // Derived getters like `title` aren’t ValueListenables. Listen to vm as a whole if needed.
+    }
+    return null;
+  }
+
+  @override
+  dynamic get(CounterVM vm, String path) {
+    switch (path) {
+      case 'title': return vm.title;
+      case 'count': return vm.count.value;
+      case 'canDecrement': return vm.canDecrement.value;
+      case 'name': return vm.name.value;
+    }
+    throw ArgumentError('Unknown path: $path');
+  }
+
+  @override
+  void set(CounterVM vm, String path, dynamic value) {
+    switch (path) {
+      case 'name': vm.name.value = value as String; return;
+      default: throw ArgumentError('Path not settable or unknown: $path');
+    }
+  }
+
+  @override
+  void call(CounterVM vm, String methodName, [List args = const []]) {
+    switch (methodName) {
+      case 'increment': vm.increment(); return;
+      case 'decrement': vm.decrement(); return;
+      default: throw ArgumentError('Unknown method: $methodName');
+    }
+  }
+}
+2) Runtime node + parsing (XML → nodes)
+import 'package:xml/xml.dart';
+
+class FxNode {
+  FxNode(this.tag, this.attrs, this.children);
+  final String tag;
+  final Map<String, String> attrs;
+  final List<FxNode> children;
+}
+
+FxNode parseXamlToNodeTree(String xaml) {
+  final doc = XmlDocument.parse(xaml);
+  XmlElement root = doc.rootElement;
+  FxNode build(XmlElement e) => FxNode(
+        e.name.local,
+        {
+          for (final a in e.attributes)
+            if (a.name.local != 'xmlns' && !a.name.local.startsWith('xmlns:'))
+              a.name.local: a.value,
+        },
+        [for (final c in e.children.whereType<XmlElement>()) build(c)],
+      );
+  return build(root);
+}
+3) Value decoders + markup parsing
+import 'package:flutter/material.dart';
+
+class FxDecode {
+  static EdgeInsets? edgeInsets(String s) {
+    // "16" | "16,8" | "8,16,8,16"
+    final parts = s.split(',').map((p) => p.trim()).toList();
+    if (parts.length == 1) {
+      final v = double.parse(parts[0]);
+      return EdgeInsets.all(v);
+    } else if (parts.length == 2) {
+      final v = parts.map(double.parse).toList();
+      return EdgeInsets.symmetric(vertical: v[0], horizontal: v[1]);
+    } else if (parts.length == 4) {
+      final v = parts.map(double.parse).toList();
+      return EdgeInsets.fromLTRB(v[0], v[1], v[2], v[3]);
+    }
+    return null;
+  }
+
+  static Color? color(String s) {
+    // "#RRGGBB" or "#AARRGGBB"
+    if (!s.startsWith('#')) return null;
+    final hex = s.substring(1);
+    final v = int.parse(hex.length == 6 ? 'FF$hex' : hex, radix: 16);
+    return Color(v);
+  }
+
+  static Duration? duration(String s) {
+    s = s.trim().toLowerCase();
+    if (s.endsWith('ms')) return Duration(milliseconds: int.parse(s.replaceAll('ms','')));
+    if (s.endsWith('s'))  return Duration(milliseconds: (double.parse(s.replaceAll('s','')) * 1000).round());
+    return null;
+  }
+}
+
+/// Very small markup extension model
+sealed class FxExpr {}
+class FxConst extends FxExpr { final String raw; FxConst(this.raw); }
+class FxBind extends FxExpr { FxBind(this.path, {this.twoWay = false}); final String path; final bool twoWay; }
+class FxWire extends FxExpr { FxWire(this.method); final String method; }
+
+FxExpr parseExpr(String raw) {
+  raw = raw.trim();
+  if (!raw.startsWith('{') || !raw.endsWith('}')) return FxConst(raw);
+  final inner = raw.substring(1, raw.length - 1).trim();
+
+  if (inner.startsWith('bind')) {
+    // forms: "bind path=foo" or "bind foo" or "bind path=foo mode=TwoWay"
+    final parts = inner.split(RegExp(r'\s+'));
+    String? path;
+    bool twoWay = false;
+    for (var i = 1; i < parts.length; i++) {
+      final p = parts[i];
+      if (p.startsWith('path=')) path = p.substring(5);
+      if (p.startsWith('mode=')) twoWay = p.substring(5).toLowerCase() == 'twoway'.toLowerCase();
+      if (path == null && i == 1) path = p; // "bind foo"
+    }
+    if (path == null) throw ArgumentError('bind requires path');
+    return FxBind(path, twoWay: twoWay);
+  }
+
+  if (inner.startsWith('wire')) {
+    // forms: "wire method=increment" or "wire increment"
+    final parts = inner.split(RegExp(r'\s+'));
+    String? method;
+    for (var i = 1; i < parts.length; i++) {
+      final p = parts[i];
+      if (p.startsWith('method=')) method = p.substring(7);
+      if (method == null && i == 1) method = p;
+    }
+    if (method == null) throw ArgumentError('wire requires method');
+    return FxWire(method);
+  }
+
+  // Fallback constant (could extend with {val ...} later)
+  return FxConst(inner);
+}
+4) Registry + builders (Flutter‑idiomatic)
+typedef FxBuildFn = Widget Function(BuildContext, FxNode, FxBuildScope);
+
+class FxBuildScope {
+  FxBuildScope({required this.vm, required this.adapter});
+  final Object vm;
+  final FxBindingAdapter adapter;
+  final Map<String, TextEditingController> _controllers = {};
+
+  TextEditingController controllerFor(String path, {String initial = ''}) {
+    return _controllers.putIfAbsent(path, () {
+      final c = TextEditingController(text: initial);
+      return c;
+    });
+  }
+}
+
+class FxRegistry {
+  final Map<String, FxBuildFn> _builders = {};
+
+  FxRegistry() {
+    register('Scaffold', _buildScaffold);
+    register('AppBar', _buildAppBar);
+    register('Text', _buildText);
+    register('ElevatedButton', _buildElevatedButton);
+    register('Row', _buildRow);
+    register('Column', _buildColumn);
+    register('Padding', _buildPadding);
+    register('Expanded', _buildExpanded);
+    register('TextField', _buildTextField);
+    // add more as needed
+  }
+
+  void register(String tag, FxBuildFn fn) => _builders[tag] = fn;
+  FxBuildFn? operator [](String tag) => _builders[tag];
+}
+
+// Helpers
+T? _attr<T>(FxNode n, String name, {T? Function(String)? parse}) {
+  final v = n.attrs[name];
+  if (v == null) return null;
+  return parse != null ? parse(v) : v as T?;
+}
+List<Widget> _children(BuildContext ctx, FxNode n, FxBuildScope scope, FxRegistry reg) =>
+  [for (final c in n.children) buildWithRegistry(ctx, c, scope, reg)];
+
+Widget buildWithRegistry(BuildContext ctx, FxNode node, FxBuildScope scope, FxRegistry reg) {
+  final fn = reg[node.tag];
+  if (fn == null) throw ArgumentError('Unknown tag: ${node.tag}');
+  return fn(ctx, node, scope);
+}
+Concrete widget builders
+Widget _buildScaffold(BuildContext ctx, FxNode n, FxBuildScope scope) {
+  final reg = FxRuntime.registry; // global or injected
+  PreferredSizeWidget? appBar;
+  Widget? body;
+
+  // Children by tag (simple pattern)
+  for (final c in n.children) {
+    if (c.tag == 'AppBar') appBar = _buildAppBar(ctx, c, scope) as PreferredSizeWidget;
+    else body ??= buildWithRegistry(ctx, c, scope, reg);
+  }
+
+  return Scaffold(appBar: appBar, body: body);
+}
+
+Widget _buildAppBar(BuildContext ctx, FxNode n, FxBuildScope scope) {
+  final titleAttr = n.attrs['title'];
+  if (titleAttr != null) {
+    final expr = parseExpr(titleAttr);
+    if (expr is FxBind) {
+      final l = scope.adapter.listen(scope.vm, expr.path) ?? scope.vm as Listenable;
+      return AppBar(
+        title: AnimatedBuilder(
+          animation: l as Listenable,
+          builder: (_, __) => Text('${scope.adapter.get(scope.vm, expr.path)}'),
+        ),
+      );
+    } else if (expr is FxConst) {
+      return AppBar(title: Text(expr.raw));
+    }
+  }
+  // Fallback to children
+  final reg = FxRuntime.registry;
+  return AppBar(title: n.children.isEmpty ? const SizedBox() : buildWithRegistry(ctx, n.children.first, scope, reg));
+}
+
+Widget _buildText(BuildContext ctx, FxNode n, FxBuildScope scope) {
+  final dataAttr = n.attrs['data'] ?? '';
+  final expr = parseExpr(dataAttr);
+  TextStyle? style;
+  final styleAttr = n.attrs['style'];
+  if (styleAttr != null) {
+    // very small style decoder; extend as needed
+    if (styleAttr.contains('fontSize')) {
+      final num = RegExp(r'fontSize\s*:\s*(\d+(\.\d+)?)').firstMatch(styleAttr);
+      if (num != null) style = TextStyle(fontSize: double.parse(num.group(1)!));
+    }
+  }
+
+  if (expr is FxBind) {
+    final l = scope.adapter.listen(scope.vm, expr.path);
+    if (l != null) {
+      return ValueListenableBuilder(
+        valueListenable: l,
+        builder: (_, v, __) => Text('$v', style: style),
+      );
+    }
+    // Not a ValueListenable -> re-render on vm ChangeNotifier (if vm is one)
+    if (scope.vm is Listenable) {
+      return AnimatedBuilder(
+        animation: scope.vm as Listenable,
+        builder: (_, __) => Text('${scope.adapter.get(scope.vm, expr.path)}', style: style),
+      );
+    }
+  }
+  // Const
+  return Text(expr is FxConst ? expr.raw : '${scope.adapter.get(scope.vm, (expr as FxBind).path)}', style: style);
+}
+
+Widget _buildElevatedButton(BuildContext ctx, FxNode n, FxBuildScope scope) {
+  VoidCallback? onPressed;
+  final onPressedAttr = n.attrs['onPressed'];
+  if (onPressedAttr != null) {
+    final expr = parseExpr(onPressedAttr);
+    if (expr is FxWire) onPressed = () => scope.adapter.call(scope.vm, expr.method);
+  }
+
+  // Enabled binding (optional)
+  bool? enabledConst;
+  ValueListenable<dynamic>? enabledListenable;
+  final enabledAttr = n.attrs['enabled'];
+  if (enabledAttr != null) {
+    final e = parseExpr(enabledAttr);
+    if (e is FxBind) {
+      enabledListenable = scope.adapter.listen(scope.vm, e.path);
+    } else if (e is FxConst) {
+      enabledConst = (e.raw.toLowerCase() == 'true');
+    }
+  }
+
+  // Child
+  Widget child = const SizedBox.shrink();
+  if (n.children.isNotEmpty) {
+    child = buildWithRegistry(ctx, n.children.first, scope, FxRuntime.registry);
+  } else if (n.attrs['child'] case final s?) {
+    final e = parseExpr(s);
+    child = Text(e is FxConst ? e.raw : '');
+  }
+
+  // If enabled is bound, wrap to rebuild enabled state
+  if (enabledListenable != null) {
+    return ValueListenableBuilder(
+      valueListenable: enabledListenable!,
+      builder: (_, dynamic v, __) => ElevatedButton(
+        onPressed: (v == true) ? onPressed : null,
+        child: child,
+      ),
+    );
+  }
+  return ElevatedButton(onPressed: (enabledConst == false) ? null : onPressed, child: child);
+}
+
+Widget _buildRow(BuildContext ctx, FxNode n, FxBuildScope scope) =>
+    Row(children: _children(ctx, n, scope, FxRuntime.registry));
+
+Widget _buildColumn(BuildContext ctx, FxNode n, FxBuildScope scope) =>
+    Column(children: _children(ctx, n, scope, FxRuntime.registry));
+
+Widget _buildPadding(BuildContext ctx, FxNode n, FxBuildScope scope) {
+  final pad = _attr<EdgeInsets>(n, 'padding', parse: FxDecode.edgeInsets) ?? EdgeInsets.zero;
+  final child = n.children.isEmpty
+      ? const SizedBox.shrink()
+      : buildWithRegistry(ctx, n.children.first, scope, FxRuntime.registry);
+  return Padding(padding: pad, child: child);
+}
+
+Widget _buildExpanded(BuildContext ctx, FxNode n, FxBuildScope scope) {
+  return Expanded(child: n.children.isEmpty
+      ? const SizedBox.shrink()
+      : buildWithRegistry(ctx, n.children.first, scope, FxRuntime.registry));
+}
+
+Widget _buildTextField(BuildContext ctx, FxNode n, FxBuildScope scope) {
+  // Support TwoWay via text
+  final textAttr = n.attrs['text'];
+  TextEditingController? controller;
+  ValueChanged<String>? onChanged;
+
+  if (textAttr != null) {
+    final e = parseExpr(textAttr);
+    if (e is FxBind) {
+      final initial = '${scope.adapter.get(scope.vm, e.path)}';
+      controller = scope.controllerFor(e.path, initial: initial);
+      if (e.twoWay) {
+        onChanged = (s) => scope.adapter.set(scope.vm, e.path, s);
+      }
+    } else if (e is FxConst) {
+      controller = TextEditingController(text: e.raw);
+    }
+  }
+
+  return TextField(controller: controller, onChanged: onChanged);
+}
+5) Runtime entrypoint
+class FxRuntime {
+  static final FxRegistry registry = FxRegistry();
+
+  static Widget fromXaml({
+    required String xaml,
+    required Object viewModel,
+    required FxBindingAdapter adapter,
+  }) {
+    final root = parseXamlToNodeTree(xaml);
+    final scope = FxBuildScope(vm: viewModel, adapter: adapter);
+    return _FxRuntimeWidget(root: root, scope: scope);
+  }
+}
+
+class _FxRuntimeWidget extends StatelessWidget {
+  const _FxRuntimeWidget({required this.root, required this.scope});
+  final FxNode root;
+  final FxBuildScope scope;
+
+  @override
+  Widget build(BuildContext context) {
+    return buildWithRegistry(context, root, scope, FxRuntime.registry);
+  }
+}
+End‑to‑end example: load XAML at runtime
+Runtime XAML (Flutter‑first, with bindings & events):
+<Scaffold>
+  <AppBar title="{bind path=title}" />
+  <Padding padding="16">
+    <Column>
+      <Text data="{bind path=count}" />
+      <Row>
+        <ElevatedButton onPressed="{wire method=increment}">
+          <Text data="+" />
+        </ElevatedButton>
+
+        <ElevatedButton onPressed="{wire method=decrement}" enabled="{bind path=canDecrement}">
+          <Text data="-" />
+        </ElevatedButton>
+      </Row>
+
+      <Row>
+        <Text data="Name" />
+        <Expanded>
+          <TextField text="{bind path=name mode=TwoWay}" />
+        </Expanded>
+      </Row>
+    </Column>
+  </Padding>
+</Scaffold>
+Use it in your app:
+class RuntimeCounterPage extends StatelessWidget {
+  const RuntimeCounterPage({super.key});
+
+  static const xaml = r'''
+  <Scaffold>
+    <AppBar title="{bind path=title}" />
+    <Padding padding="16">
+      <Column>
+        <Text data="{bind path=count}" />
+        <Row>
+          <ElevatedButton onPressed="{wire method=increment}">
+            <Text data="+" />
+          </ElevatedButton>
+          <ElevatedButton onPressed="{wire method=decrement}" enabled="{bind path=canDecrement}">
+            <Text data="-" />
+          </ElevatedButton>
+        </Row>
+        <Row>
+          <Text data="Name" />
+          <Expanded>
+            <TextField text="{bind path=name mode=TwoWay}" />
+          </Expanded>
+        </Row>
+      </Column>
+    </Padding>
+  </Scaffold>
+  ''';
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = CounterVM();
+    final adapter = CounterBindingAdapter();
+    return FxRuntime.fromXaml(xaml: xaml, viewModel: vm, adapter: adapter);
+  }
+}
+Run it and you’ll get a working, server‑driven counter screen with:
+OneWay bindings for title, count, canDecrement,
+TwoWay binding for name (TextField),
+Events wired to VM methods.
+What this prototype already proves
+Tags & props are Flutter’s: no WPF naming—your XAML mirrors Flutter APIs.
+No reflection: all binding is delegated to a tiny adapter you can generate per VM.
+Real bindings at runtime: OneWay via ValueListenableBuilder/AnimatedBuilder; TwoWay via controller cache.
+Extensible: you can register more widgets (ListView, GridView, Container, Icon, etc.) by adding builders.
+What to add next (still runtime‑friendly)
+x:If / x:For
+<x:If test="{bind path=isLoading}">…</x:If> → wrap in a ListenableBuilder + ternary.
+<x:For items="{bind path=people}" as="p">…</x:For> → emit ListView.builder or just map children at build time.
+Resources & Theme
+{res key=AppSpacing.sm} → look up from InheritedWidget or ThemeExtension.
+Animations
+{anim} → produce a small StatefulWidget with AnimationController/Tween as needed.
+Safety & perf
+Cache parsed trees for repeated screens.
+Keep the value grammar conservative—do not eval arbitrary Dart. Whitelist types (Color, EdgeInsets, Duration, enum names).
+Generated BindingAdapters
+Provide @fxBindable() and generate adapters with build_runner. Your runtime stays tiny while bindings stay typed and fast.
+When to use runtime vs compile‑time
+Compile‑time (recommended default): Best performance, smallest binaries, fullest feature set.
+Runtime: Server‑driven experiments, A/B tests, CMS‑authored content, per‑tenant customization—accepting a small runtime and a reduced feature surface.
+If you want, I can expand this prototype with:
+ListView + item templates at runtime,
+a generated CounterBindingAdapter (source_gen),
+and a x:If/x:For implementation—so you can try dynamic pages from assets or the network.
+You said:
+Is it possible to use xml/xaml literals inside .dart file, something like blazor/razor does but using xaml or we can extend dart with DSL? If so design such runtime and provide sample usages.
+ChatGPT said:
+
+Thought for 3m 13s
+Short answer: yes—you can embed FXAML directly inside .dart files, Razor/Blazor‑style, but you won’t do it by changing Dart’s grammar. Instead you’ll:
+Use annotated string literals + code generation (build_runner/source_gen) to compile the FXAML at build time into first‑class Dart widgets (fastest, safest, tree‑shakable).
+Optionally fall back to the tiny runtime loader when you truly need to parse markup at run time (A/B, CMS, remote content).
+Note on macros: Dart’s macro project was cancelled in Jan 2025, so you should not plan on custom compile‑time syntax via macros. Use build_runner/source_gen instead. 
+Dart
++1
+Below is a working design for both tracks, with concrete code you can paste into a project.
+Track A — Compile‑time FXAML literals (recommended)
+Developer experience
+// lib/pages/counter_page.dart
+import 'package:fxaml/fxaml_annotations.dart';
+
+part 'counter_page.fx.g.dart';
+
+@fxamlWidget(vm: CounterVM) // <- tells the generator which VM type to target
+const counterPage = fxaml(r'''
+<Page xmlns="urn:flutter" xmlns:fx="urn:fx" x:DataType="CounterVM">
+  <Scaffold>
+    <appBar>
+      <AppBar title="{bind title}" />
+    </appBar>
+
+    <body>
+      <Padding padding="16">
+        <Column fx:gap="12">
+          <Text data="{bind count}" fontSize="32" />
+          <Row fx:gap="8">
+            <ElevatedButton onPressed="{action increment}">
+              <child><Text data="+" /></child>
+            </ElevatedButton>
+
+            <ElevatedButton onPressed="{action decrement}">
+              <enabled>{bind canDecrement}</enabled>
+              <child><Text data="-" /></child>
+            </ElevatedButton>
+          </Row>
+
+          <TextField>
+            <controller>{bind nameController, mode=twoWay}</controller>
+            <decoration><InputDecoration labelText="Name" /></decoration>
+          </TextField>
+        </Column>
+      </Padding>
+    </body>
+  </Scaffold>
+</Page>
+''');
+Use it like any widget:
+// somewhere in your app
+return CounterPage(vm); // generated from the literal above
+What the generator emits
+The builder parses the string literal and writes a part file:
+// lib/pages/counter_page.fx.g.dart  (generated)
+part of 'counter_page.dart';
+
+class CounterPage extends StatelessWidget {
+  final CounterVM vm;
+  const CounterPage(this.vm, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Clean, idiomatic Flutter code — no XML at runtime.
+    return Scaffold(
+      appBar: AppBar(title: AnimatedBuilder(
+        animation: vm, builder: (_, __) => Text(vm.title),
+      )),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(children: [
+          ValueListenableBuilder<int>(
+            valueListenable: vm.count,
+            builder: (_, v, __) => Text('$v', style: const TextStyle(fontSize: 32)),
+          ),
+          Row(children: [
+            ElevatedButton(onPressed: vm.increment, child: const Text('+')),
+            ValueListenableBuilder<bool>(
+              valueListenable: vm.canDecrement,
+              builder: (_, enabled, __) =>
+                  ElevatedButton(onPressed: enabled ? vm.decrement : null, child: const Text('-')),
+            ),
+          ]),
+          TextField(
+            controller: vm.nameController,
+            onChanged: (s) => vm.setName(s),
+            decoration: const InputDecoration(labelText: 'Name'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+How to wire it up (package skeleton)
+1) Add deps
+# pubspec.yaml
+dependencies:
+  xml: ^6.5.0 # parser used by the generator internally
+
+dev_dependencies:
+  build_runner: ^2.4.0
+  source_gen: ^1.5.0
+  analyzer: ^6.3.0
+  fxaml_generator: ^0.1.0   # <- your generator package
+  fxaml_annotations: ^0.1.0  # <- just the annotations + fxaml() sentinel
+2) Annotations + sentinel
+// package:fxaml_annotations/fxaml_annotations.dart
+class fxamlWidget {
+  final Type? vm; // optional if x:DataType is present
+  const fxamlWidget({this.vm});
+}
+
+// A tiny marker so the generator can find the string literal.
+class FxamlLiteral {
+  final String source;
+  const FxamlLiteral(this.source);
+}
+
+// Using a const function keeps call sites clean and analyzable.
+const fxaml = FxamlLiteral.new;
+3) Builder config
+# build.yaml (in your app)
+targets:
+  $default:
+    builders:
+      fxaml_generator:fxaml:
+        generate_for:
+          - lib/**.dart
+        options:
+          emit_debug_names: true
+4) Generator outline (simplified)
+// package:fxaml_generator/fxaml_generator.dart
+class FxamlBuilder extends GeneratorForAnnotation<fxamlWidget> {
+  @override
+  String generateForAnnotatedElement(Element element, ConstantReader ann, BuildStep step) {
+    // Find the initializer: fxaml(r''' ... ''' )
+    final field = element as TopLevelVariableElement;
+    final literal = _extractFxamlString(field, step); // read raw triple-quoted string
+    final vmType = ann.peek('vm')?.typeValue?.getDisplayString(withNullability: false);
+
+    // Parse -> AST using package:xml
+    final ast = parseFxaml(literal);
+
+    // Validate, typecheck against VM (if provided or from x:DataType)
+    // Lower to Dart IR (Widgets + builders)
+    final dartCode = compileToDart(ast, vmType);
+
+    // Emit a part file with a nice class name
+    final className = _deriveClassName(field.name); // "CounterPage"
+    return '''
+part of '${step.inputId.pathSegments.last}';
+
+class $className extends StatelessWidget {
+  final $vmType vm;
+  const $className(this.vm, {super.key});
+  @override
+  Widget build(BuildContext context) => ${dartCode.rootExpr};
+}
+''';
+  }
+}
+The compiler you already designed (in earlier steps) plugs into compileToDart. The literal is only present in source; no XML ships in the binary.
+DX niceties
+VS Code extension can inject XAML highlighting/completions into @fxamlWidget string literals.
+The generator surfaces source spans (line/col) for errors like “unknown attribute” directly against the literal.
+You can opt into sourcemaps from generated code → the literal for DevTools “jump to XAML”.
+Track B — Runtime literals (when you genuinely need them)
+If you want a Razor‑like feel but evaluated at runtime (A/B, remote templates), use the minimal loader from the previous message and wrap a string literal:
+const fx = r'''
+<Scaffold>
+  <AppBar title="{bind title}" />
+  <Padding padding="16">
+    <Column fx:gap="12">
+      <Text data="{bind count}" fontSize="32" />
+      <Row fx:gap="8">
+        <ElevatedButton onPressed="{action increment}">
+          <child><Text data="+" /></child>
+        </ElevatedButton>
+        <ElevatedButton onPressed="{action decrement}">
+          <enabled>{bind canDecrement}</enabled>
+          <child><Text data="-" /></child>
+        </ElevatedButton>
+      </Row>
+      <TextField>
+        <controller>{bind nameController, mode=twoWay}</controller>
+      </TextField>
+    </Column>
+  </Padding>
+</Scaffold>
+''';
+
+@override
+Widget build(BuildContext context) {
+  final vm = CounterVM();
+  return FxamlView(fxaml: fx, scope: vm.toScope()); // runtime parse + build
+}
+This uses the same dialect, but is intentionally limited and safe (no arbitrary Dart eval). Performance is fine for many screens, but keep this for cases where live content is the point.
+Can we “extend Dart with a DSL”?
+Changing the grammar (e.g., adding JSX‑style XML tokens) isn’t feasible without forking the language/toolchain.
+Dart macros are not an option (project cancelled); lean on build_runner instead. 
+Dart
+What does work well today is exactly the annotated string literal + code generation pattern above. You’ll get:
+Full compile‑time checks and rich errors (line/col inside the literal).
+Tree‑shakable output and const propagation.
+Zero XML/parser cost in release builds.
+End‑to‑end sample (VM + usage)
+// lib/vm/counter_vm.dart
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+class CounterVM with ChangeNotifier {
+  final count = ValueNotifier<int>(0);
+  final canDecrement = ValueNotifier<bool>(false);
+  final nameController = TextEditingController();
+
+  String get title => 'Count ${count.value}';
+
+  void increment() {
+    count.value++;
+    canDecrement.value = count.value > 0;
+    notifyListeners(); // title depends on count
+  }
+
+  void decrement() {
+    if (count.value == 0) return;
+    count.value--;
+    canDecrement.value = count.value > 0;
+    notifyListeners();
+  }
+
+  void setName(String v) {
+    if (v != nameController.text) {
+      nameController.text = v;
+      notifyListeners();
+    }
+  }
+}
+// lib/main.dart
+import 'package:flutter/material.dart';
+import 'pages/counter_page.dart'; // brings in CounterPage from .fx.g.dart
+import 'vm/counter_vm.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final vm = CounterVM();
+    return MaterialApp(home: CounterPage(vm));
+  }
+}
+Why this design works
+Familiar authoring (XML/XAML) but Flutter‑idiomatic output.
+Fast: build‑time compilation to Dart; no runtime reflection or XML parsing in release.
+Typed bindings: the generator verifies {bind ...} paths against x:DataType (or @fxamlWidget(vm:)), wiring ValueListenables and controllers idiomatically.
+Incremental adoption: use literals for some screens, plain Flutter for others, runtime loader only where needed.
+If you want, I can package the fxaml_annotations + fxaml_generator scaffolding into a starter repo (with build.yaml, a tiny VS Code language injection, and two example pages) so you can run it and inspect the generated *.fx.g.dart.
+You said:
+Can we make in dart someting like blazor has razor pages when we actually can mix dart and xaml?
+ChatGPT said:
+
+Thought for 2m 36s
+Short answer: yes—you can get a Razor‑style, “mix Dart + XAML” experience.
+Because we can’t change Dart’s grammar, we do it with build‑time code generation plus a tiny runtime fallback:
+Razor‑style single‑file components (.fxr) that freely interleave markup and Dart code blocks (the most ergonomic).
+Or, if you must keep everything in a .dart file, use literals or comment‑delimited markup regions that a builder expands at compile time.
+Below are both designs with concrete, drop‑in examples.
+Option A — Razor‑style single‑file components (.fxr)
+Mix XAML and Dart directly, then compile to a normal widget class.
+What the file looks like
+lib/pages/counter_page.fxr
+@component CounterPage(vm: CounterVM) // generates a StatelessWidget by default
+@imports {
+  package:flutter/material.dart,
+  package:your_app/vm/counter_vm.dart
+}
+
+<!-- Markup + inline Dart expressions -->
+<Scaffold>
+  <AppBar title="@vm.title" />
+
+  <Padding padding="16">
+    <Column gap="12">
+      <Text data="@vm.count" style="{val TextStyle(fontSize: 32)}" />
+
+      <Row gap="8">
+        <FilledButton onPressed="@vm.increment"><Text data="+" /></FilledButton>
+        <FilledButton onPressed="@vm.decrement" enabled="@vm.canDecrement">
+          <Text data="-" />
+        </FilledButton>
+      </Row>
+
+      @if (vm.showEmail) {
+        <Row gap="8">
+          <Text data="Email" />
+          <Expanded>
+            <TextField text="@bind(vm.name, twoWay)" />
+          </Expanded>
+        </Row>
+      }
+
+      @for (final p in vm.people) {
+        <ListTile title="@p.name" subtitle="@p.email" />
+      }
+    </Column>
+  </Padding>
+</Scaffold>
+
+@code {
+  // Optional local helpers; emitted into the generated widget class.
+  String banner() => vm.count.value >= 10 ? 'Pro!' : '';
+}
+Core syntax (Razor‑like, Flutter‑first)
+Inline expressions: @vm.title, @p.name, @(...) for arbitrary expressions.
+Control flow: @if (…) { … } @else { … }, @for (…) { … }, @foreach (…) { … }.
+Events: onPressed="@vm.increment" or onPressed="@()=> vm.doThing(42)".
+Bindings: @bind(vm.name[, twoWay]) (maps to controllers/callbacks where appropriate).
+Imports & metadata: @imports { … }, @component Name(vm: Type, stateful: true|false).
+How it compiles
+A build_runner builder:
+Parses the .fxr file (lexer supports XML + @ code regions).
+Builds an AST combining markup and Dart.
+Resolves expressions against your VM type for typed bindings.
+Lowers to a Dart IR (widgets + builders + control flow).
+Optimizes (const‑folding, minimal rebuild scopes).
+Emits lib/pages/counter_page.fxr.g.dart:
+// GENERATED
+import 'package:flutter/material.dart';
+import 'package:your_app/vm/counter_vm.dart';
+
+class CounterPage extends StatelessWidget {
+  final CounterVM vm;
+  const CounterPage(this.vm, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: AnimatedBuilder(
+          animation: vm, // coarse notifier for derived getters like title
+          builder: (_, __) => Text(vm.title),
+        ),
+      ),
+      body: const Padding(
+        padding: EdgeInsets.all(16),
+        child: _Body(),
+      ),
+    );
+  }
+}
+
+class _Body extends StatelessWidget {
+  const _Body();
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = InheritedFxVm.of<CounterVM>(context); // tiny runtime helper
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ValueListenableBuilder<int>(
+          valueListenable: vm.count,
+          builder: (_, v, __) => Text('$v', style: const TextStyle(fontSize: 32)),
+        ),
+        Row(children: [
+          FilledButton(onPressed: vm.increment, child: const Text('+')),
+          ValueListenableBuilder<bool>(
+            valueListenable: vm.canDecrement,
+            builder: (_, ok, __) =>
+              FilledButton(onPressed: ok ? vm.decrement : null, child: const Text('-')),
+          ),
+        ]),
+        ListenableBuilder( // from your tiny runtime; similar to AnimatedBuilder
+          listenable: vm,
+          builder: (_, __) => vm.showEmail
+              ? Row(children: [
+                  const Text('Email'),
+                  Expanded(child: TextField(
+                    controller: vm.nameController,
+                    onChanged: (s) => vm.setName(s),
+                  )),
+                ])
+              : const SizedBox.shrink(),
+        ),
+        ...vm.people.map((p) => ListTile(title: Text(p.name), subtitle: Text(p.email))),
+      ],
+    );
+  }
+}
+Use it like any widget:
+import 'pages/counter_page.fxr.g.dart';
+
+MaterialApp(home: CounterPage(myVm));
+Builder wiring (minimal)
+pubspec.yaml
+dev_dependencies:
+  build_runner: ^2.4.0
+  source_gen: ^1.5.0
+  analyzer: ^6.3.0
+  fxr_generator: ^0.1.0
+build.yaml
+targets:
+  $default:
+    builders:
+      fxr_generator:fxr:
+        generate_for:
+          - lib/**/*.fxr
+DX niceties: a VS Code extension can give XAML highlighting + completions in .fxr; errors surface with file/line/column just like Razor.
+Option B — Keep everything in .dart (no new file type)
+Two patterns that keep the file valid Dart:
+B1) Literal with Razor‑style @ inside
+You already saw fxaml(r''' … '''). Expand the grammar to include @if, @for, and inline @expr. The generator recognizes fxaml( /* literal */ ), compiles it, and swaps in the generated builder at build time (with a runtime fallback parser for dev/prototyping).
+final view = fxaml(r'''
+  <Scaffold>
+    <AppBar title="@vm.title" />
+    <Padding padding="16">
+      <Column gap="12">
+        <Text data="@vm.count" />
+        @if (vm.showEmail) {
+          <Row><Expanded><TextField text="@bind(vm.name, twoWay)" /></Expanded></Row>
+        }
+      </Column>
+    </Padding>
+  </Scaffold>
+''').build(context, vm: vm);
+B2) Comment‑delimited regions
+Leave markup inside a block comment; the file stays valid Dart, and the builder extracts/compiles the region.
+/* @fx:component CounterPage(vm: CounterVM)
+<Scaffold>
+  <AppBar title="@vm.title" />
+  <Padding padding="16">
+    <Text data="@vm.count" />
+  </Padding>
+</Scaffold>
+@fx:end */
+
+class CounterPage extends StatelessWidget {
+  final CounterVM vm;
+  const CounterPage(this.vm, {super.key});
+  @override
+  Widget build(BuildContext context) => _CounterPage_build(context, vm); 
+}
+// ^ generated _CounterPage_build() is emitted into a .g.dart next to this file
+How “mixing” is made reactive (under the hood)
+Inline @expr in attributes or text
+The compiler inspects the expression:
+If it resolves to a ValueListenable<T>, it wraps the nearest leaf in ValueListenableBuilder<T>.
+If it depends on a ChangeNotifier VM getter, it wraps a small subtree in AnimatedBuilder/ListenableBuilder.
+Pure constants are inlined as const.
+@bind(vm.field, twoWay)
+Emits the correct plumbing per widget:
+TextField: reuses a controller from the VM (or a generated controller map), sets onChanged to write back.
+Switch, Checkbox: wires value + onChanged to the VM.
+@if / @for
+Lowers to ternaries/spreads with fine‑grained builders only where needed:
+// @if (vm.isLoading) { <CircularProgressIndicator/> } else { <Text data="@vm.status"/> }
+AnimatedBuilder(
+  animation: vm,
+  builder: (_, __) => vm.isLoading
+    ? const CircularProgressIndicator()
+    : Text(vm.status),
+)
+Events (onPressed="@vm.save" or lambda)
+Emitted as direct closures with proper type signatures; no dynamic “event bus”.
+Tiny runtime (shared by both options)
+The code‑gen stays in charge; the runtime is a handful of utilities:
+class InheritedFxVm<T> extends InheritedWidget { /* provides VM down the tree */ }
+class ListenableBuilder extends StatelessWidget { /* like AnimatedBuilder but not animated */ }
+class FxThemeResources extends InheritedWidget { /* for dynamic resources, optional */ }
+Everything else is compile‑time.
+Example VM used above (idiomatic Flutter)
+class CounterVM extends ChangeNotifier {
+  final count = ValueNotifier<int>(0);
+  final canDecrement = ValueNotifier<bool>(false);
+  final nameController = TextEditingController();
+
+  String get title => 'Count ${count.value}';
+  bool get showEmail => nameController.text.isNotEmpty;
+
+  void increment() { count.value++; canDecrement.value = count.value > 0; notifyListeners(); }
+  void decrement() { if (count.value == 0) return; count.value--; canDecrement.value = count.value > 0; notifyListeners(); }
+  void setName(String s) { if (s != nameController.text) { nameController.text = s; notifyListeners(); } }
+}
+Which should you pick?
+.fxr single‑file components → best Razor‑like ergonomics, rich editor support, clean separation (source → generated Dart).
+.dart literals or comment regions → keep everything in one file; great for incremental adoption and libraries that discourage custom extensions.
+Both paths let you mix Dart and XAML naturally and compile to clean, idiomatic Flutter code with zero runtime parsing in release builds. If you want, I can sketch the tokenizer/grammar for the @ regions and a starter fxr_generator builder so you can flutter pub run build_runner watch and try this pattern immediately.
+You said:
+So is it technically possible today to build on top of dart runtime / sdk .fxr compiler/generator and tooling, if so provide samples and design.
+ChatGPT said:
+
+Thought for 5m 54s
+Yes—technically you can build this today on the current Dart/Flutter toolchain without touching the Dart SDK or runtime. You’ll implement a builder‑based compiler that turns Razor‑style “Dart + XAML” into plain Flutter widgets at compile time using build_runner + source_gen (optionally with Analyzer & an IDE plugin). Dart’s canceled macro effort means code‑gen via builders is the right, supported path. 
+Dart
++2
+Dart
++2
+ Below is a concrete, end‑to‑end design + minimal samples you can paste into a project.
+What you’re building
+Packages
+fxr_annotations – annotations and a small fxr() literal marker.
+fxr_generator – your .fxr / inline‑literal compiler implemented as a Builder using source_gen + analyzer. 
+Dart packages
++1
+fxr_runtime – a tiny runtime (e.g., InheritedVm, ListenableBuilder) used by generated code only when necessary.
+(Optional) fxr_vscode – VS Code extension for syntax highlighting/completions.
+(Optional) Analyzer plugin if you want IDE errors/completions inside .fxr. 
+Dart
+Authoring surfaces
+Single‑file Razor components: *.fxr files mixing XAML and Dart @ blocks (Razor‑style).
+Inline literals in .dart files: @fxrWidget + fxr(r''' ... '''), so you can keep everything in Dart if you prefer.
+Compilation
+Your builder parses the hybrid markup, lowers it to a widget IR, constant‑folds, chooses ValueListenableBuilder/AnimatedBuilder where needed, and emits clean, idiomatic Dart into *.g.dart.
+No runtime XML parsing in release builds; runtime parsing is optional for server‑driven content.
+Minimal API (annotations)
+// package:fxr_annotations/fxr_annotations.dart
+class fxrWidget {
+  final Type vm;       // ViewModel type for type-aware bindings
+  final bool stateful; // optional
+  const fxrWidget({required this.vm, this.stateful = false});
+}
+
+class FxrLiteral {
+  final String source;
+  const FxrLiteral(this.source);
+}
+
+// Marker function – lets the generator discover & read the literal.
+const fxr = FxrLiteral.new;
+Option A — Single‑file .fxr (“real Razor feel”)
+lib/pages/counter_page.fxr
+@component CounterPage(vm: CounterVM)       // -> generates a StatelessWidget
+@imports { package:flutter/material.dart, package:app/vm/counter_vm.dart }
+
+<Scaffold>
+  <AppBar title="@vm.title" />
+
+  <Padding padding="16">
+    <Column gap="12">
+      <Text :data="vm.count" style="{val TextStyle(fontSize: 32)}" />
+
+      @if (vm.isLoading) {
+        <Padding padding="8"><CircularProgressIndicator /></Padding>
+      } @else {
+        <Row gap="8">
+          <FilledButton :onPressed="vm.increment"><Text data="+" /></FilledButton>
+          <FilledButton :onPressed="vm.decrement" :enabled="vm.canDecrement">
+            <Text data="-" />
+          </FilledButton>
+        </Row>
+      }
+
+      <TextField :controller="vm.nameController" />
+      <Text :data="vm.greeting" />
+
+      <Column gap="4">
+        <Text data="People:" />
+        @for (final p in vm.people) {
+          <ListTile><title><Text :data="p.name" /></title><subtitle><Text :data="p.email" /></subtitle></ListTile>
+        }
+      </Column>
+    </Column>
+  </Padding>
+</Scaffold>
+
+@code {
+  // optional local helpers; emitted into the generated class
+  String banner() => vm.count.value >= 10 ? 'Pro' : '';
+}
+What gets generated (abridged; lib/pages/counter_page.fxr.g.dart):
+// GENERATED
+import 'package:flutter/material.dart';
+import 'package:app/vm/counter_vm.dart';
+
+class CounterPage extends StatelessWidget {
+  final CounterVM vm;
+  const CounterPage(this.vm, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: AnimatedBuilder(animation: vm, builder: (_, __) => Text(vm.title)),
+      ),
+      body: const Padding(padding: EdgeInsets.all(16), child: _Body()),
+    );
+  }
+}
+
+class _Body extends StatelessWidget {
+  const _Body();
+  @override
+  Widget build(BuildContext context) {
+    final vm = InheritedFxVm.of<CounterVM>(context); // tiny runtime helper
+    return Column(children: [
+      ValueListenableBuilder<int>(
+        valueListenable: vm.count, builder: (_, v, __) => Text('$v', style: const TextStyle(fontSize: 32)),
+      ),
+      vm.isLoading
+          ? const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator())
+          : Row(children: [
+              FilledButton(onPressed: vm.increment, child: const Text('+')),
+              ValueListenableBuilder<bool>(
+                valueListenable: vm.canDecrement,
+                builder: (_, ok, __) => FilledButton(onPressed: ok ? vm.decrement : null, child: const Text('-')),
+              ),
+            ]),
+      TextField(controller: vm.nameController),
+      AnimatedBuilder(animation: vm, builder: (_, __) => Text(vm.greeting)),
+      Column(children: [
+        const Text('People:'),
+        for (final p in vm.people) ListTile(title: Text(p.name), subtitle: Text(p.email)),
+      ]),
+    ]);
+  }
+}
+Option B — Inline literals inside .dart (no new filetype)
+lib/pages/counter_view.dart
+import 'package:flutter/material.dart';
+import 'package:fxr_annotations/fxr_annotations.dart';
+
+part 'counter_view.fx.g.dart';
+
+@fxrWidget(vm: CounterVM)
+Widget counterView(CounterVM vm) => fxr(r'''
+<Column gap="12" mainAxisSize="min">
+  <Text :data="vm.title" style="{val TextStyle(fontSize: 28)}" />
+  @if (vm.isLoading) {
+    <CircularProgressIndicator />
+  } @else {
+    <Row gap="8">
+      <FilledButton :onPressed="vm.increment"><Text data="+" /></FilledButton>
+      <FilledButton :onPressed="vm.decrement" :enabled="vm.canDecrement"><Text data="-" /></FilledButton>
+    </Row>
+  }
+</Column>
+''');
+The builder replaces counterView() with the generated function body in counter_view.fx.g.dart. You call it like any function.
+Builder wiring (works today)
+pubspec
+dependencies:
+  xml: ^6.5.0     # parsing markup
+
+dev_dependencies:
+  build_runner: ^2.4.0
+  source_gen: ^1.5.0
+  analyzer: ^6.3.0
+  fxr_generator: ^0.1.0
+  fxr_annotations: ^0.1.0
+build.yaml
+targets:
+  $default:
+    builders:
+      fxr_generator:fxr_files:
+        generate_for: ['lib/**/*.fxr']
+      fxr_generator:fxr_functions:
+        generate_for: ['lib/**/*.dart']
+        options:
+          emit_debug_names: true
+Run:
+flutter pub run build_runner watch --delete-conflicting-outputs
+(build_runner is the supported mechanism for file generation in Dart. source_gen provides the Generator helpers your builder uses. 
+Dart
++1
+)
+Compiler design (nuts & bolts)
+Lexer/Parser
+Tokenizer: splits hybrid source into markup segments and code islands (@if/@for/@{ }/@(...)).
+Markup parser: uses package:xml to build nodes; attribute modes:
+Literal: padding="16,8" → EdgeInsets decoder.
+Const helper: style="{val TextStyle(fontSize: 28)}" (spliced as a const expr where possible).
+Dart expr: :data="vm.title", :onPressed="()=>vm.save()" (spliced directly into generated code).
+AST/IR: nodes for Element, Attr, Text, If, For, Switch, Expr.
+Binding analysis: using analyzer to resolve symbols against the VM, so :enabled="vm.canDecrement" becomes a ValueListenableBuilder<bool> automatically; derived getters off a ChangeNotifier VM get an AnimatedBuilder. 
+Dart packages
++1
+Lowering & emission
+Choose the smallest reactive wrapper:
+ValueListenable → ValueListenableBuilder<T>.
+ChangeNotifier/Listenable → AnimatedBuilder or tiny ListenableBuilder.
+Const‑fold and flatten:
+Use const constructors.
+Drop empty containers / merge rows where safe.
+Emit deterministic, readable Dart (named args in Flutter constructor order).
+Tiny runtime (fxr_runtime)
+class InheritedFxVm<T> extends InheritedWidget {
+  final T vm;
+  const InheritedFxVm({super.key, required this.vm, required super.child});
+  static T of<T>(BuildContext ctx) => (ctx.dependOnInheritedWidgetOfExactType<InheritedFxVm<T>>()!).vm;
+  @override bool updateShouldNotify(InheritedFxVm<T> old) => !identical(vm, old.vm);
+}
+
+class ListenableBuilder extends StatelessWidget {
+  final Listenable listenable; final Widget Function(BuildContext, Widget?) builder; final Widget? child;
+  const ListenableBuilder({super.key, required this.listenable, required this.builder, this.child});
+  @override Widget build(BuildContext context) => AnimatedBuilder(animation: listenable, builder: builder, child: child);
+}
+IDE/tooling
+VS Code extension: Register .fxr grammar; for inline literals, inject grammar when the call is fxr(r'''…''' ).
+Analyzer plugin (optional): add errors/completions inside .fxr by using the Analysis Server plugin API; it runs today on stable SDKs. 
+Dart
+Runtime option (when content must be loaded live)
+When you need dynamic templates (CMS/A/B), use a safe subset of the dialect (no raw :expr or @if with arbitrary Dart). Instead, use structural tags the runtime understands:
+<x:If test="{bind vm.isLoading}">
+  <CircularProgressIndicator />
+</x:If>
+<x:Else>
+  <Row>
+    <FilledButton onPressed="{wire vm.increment}"><Text data="+" /></FilledButton>
+  </Row>
+</x:Else>
+
+<x:For items="{bind vm.people}" as="p">
+  <ListTile><title><Text :data="p.name" /></title></ListTile>
+</x:For>
+This runs through a tiny XML loader and your generated BindingAdapter (no reflection), which is feasible today as a normal package.
+Feasibility notes (why this works today)
+No SDK changes: everything here uses public, stable tools (build_runner, source_gen, analyzer). 
+Dart
++2
+Dart packages
++2
+No macros needed: Dart’s macro effort was discontinued, so builder‑based code‑gen is the endorsed path. 
+Dart
+IDE integration: via analyzer plugins and standard editor extensions; again, today’s stable stack. 
+Dart
+Quick start (copy/paste)
+Add deps
+dependencies:
+  xml: ^6.5.0
+dev_dependencies:
+  build_runner: ^2.4.0
+  source_gen: ^1.5.0
+  analyzer: ^6.3.0
+  fxr_annotations: ^0.1.0
+  fxr_generator: ^0.1.0
+Write a view
+// lib/pages/counter_view.dart
+import 'package:fxr_annotations/fxr_annotations.dart';
+part 'counter_view.fx.g.dart';
+
+@fxrWidget(vm: CounterVM)
+Widget counterView(CounterVM vm) => fxr(r'''
+<Column>
+  <Text :data="vm.title" />
+  @for (final p in vm.people) { <Text :data="p.name" /> }
+</Column>
+''');
+Generate
+flutter pub run build_runner build --delete-conflicting-outputs
+Use it
+// lib/main.dart
+MaterialApp(home: Builder(builder: (ctx) => counterView(CounterVM())));
+Limitations & roadmap
+Inline Dart is compile‑time only (spliced into generated code). If you need it at runtime, switch to the “structural” subset (x:If, x:For).
+Type awareness depends on VM visibility to the generator; keep your VM importable and use @fxrWidget(vm: ...) (or @component ... in .fxr).
+Editor smarts inside .fxr require lightweight editor integration (syntax + completions).
+Bottom line
+Technically feasible today: yes—pure packages on top of the Dart runtime/SDK; no forking required.
+Production‑ready approach: compile the hybrid markup to normal Dart with build_runner/source_gen, keep a tiny runtime for bindings/resources, and optionally add a safe runtime loader for server‑driven pages.
+If you want, I can sketch the tokenizer/AST for @if/@for and ship a minimal PoC builder you can pub run build_runner watch immediately.
+You said:
+So how would I build xaml to dart code gen / compiler using dart packaging / build system so it makes it still possible to work with dart code and hot reload enabled workloads dev loops?
+ChatGPT said:
+
+Thought for 2m 40s
+Absolutely—this fits cleanly into today’s Dart/Flutter toolchain without touching the Dart SDK or VM.
+Below is a concrete, hot‑reload–friendly way to build a XAML→Dart codegen/compiler using build_runner + source_gen + (optionally) analyzer.
+What you’ll ship (high level)
+fxr_annotations – tiny: annotations and markers you’ll use in app code (e.g., @XamlWidget).
+fxr_compiler – pure Dart library: parses your XAML/Razor source → emits Dart (no build_runner deps).
+fxr_generator – build_runner glue: finds sources, calls fxr_compiler, writes *.g.dart or *.fxr.dart.
+fxr_runtime – tiny helpers used only when needed (e.g., InheritedVm, ListenableBuilder).
+(Optional) fxr_vscode – syntax highlighting + error jump for editor comfort.
+You’ll support two authoring surfaces:
+Inline literal inside a .dart file with an annotation → generate a part file via a SharedPartBuilder.
+Best DX & hot‑reload loop.
+Standalone .fxr files → generate full .dart files next to them (build_to: source) so Flutter sees them.
+Both are compatible with Flutter hot reload while you run build_runner watch.
+A. Inline literal mode (recommended for hot reload)
+1) App code (what the developer writes)
+// lib/pages/counter.fx.dart
+import 'package:flutter/material.dart';
+import 'package:fxr_annotations/fxr_annotations.dart';
+import '../vm/counter_vm.dart';
+
+part 'counter.fx.g.dart';
+
+@XamlWidget('CounterPage', dataType: CounterVM) // <— generator target
+const _fxr = r'''
+<Scaffold>
+  <AppBar title="@vm.title" />
+  <Padding padding="16">
+    <Column childrenSpacing="12">
+      <Text data="@vm.count" style="{val TextStyle(fontSize: 32)}" />
+      <Row childrenSpacing="8">
+        <ElevatedButton onPressed="@vm.increment"><Text data="+" /></ElevatedButton>
+        <ElevatedButton onPressed="@vm.decrement" enabled="@vm.canDecrement">
+          <Text data="-" />
+        </ElevatedButton>
+      </Row>
+      @if (vm.showEmail) {
+        <Row childrenSpacing="8">
+          <Text data="Email" />
+          <Expanded><TextField text="@bind(vm.name, twoWay)" /></Expanded>
+        </Row>
+      }
+    </Column>
+  </Padding>
+</Scaffold>
+''';
+Use it like any other widget:
+// lib/main.dart
+import 'pages/counter.fx.dart'; // brings in part 'counter.fx.g.dart';
+
+void main() => runApp(MaterialApp(home: CounterPage(vm: CounterVM())));
+2) Generator output (what’s produced)
+// lib/pages/counter.fx.g.dart  — GENERATED
+part of 'counter.fx.dart';
+
+class CounterPage extends StatelessWidget {
+  final CounterVM vm;
+  const CounterPage({required this.vm, Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: AnimatedBuilder(
+        animation: vm, builder: (_, __) => Text(vm.title),
+      )),
+      body: const Padding(padding: EdgeInsets.all(16), child: _CounterBody()),
+    );
+  }
+}
+
+class _CounterBody extends StatelessWidget {
+  const _CounterBody();
+  @override
+  Widget build(BuildContext context) {
+    final vm = InheritedFxVm.of<CounterVM>(context); // tiny runtime helper (optional)
+    return Column(children: [
+      ValueListenableBuilder<int>(
+        valueListenable: vm.count,
+        builder: (_, v, __) => Text('$v', style: const TextStyle(fontSize: 32)),
+      ),
+      Row(children: [
+        ElevatedButton(onPressed: vm.increment, child: const Text('+')),
+        ValueListenableBuilder<bool>(
+          valueListenable: vm.canDecrement,
+          builder: (_, ok, __) =>
+            ElevatedButton(onPressed: ok ? vm.decrement : null, child: const Text('-')),
+        ),
+      ]),
+      ListenableBuilder(
+        listenable: vm,
+        builder: (_, __) => vm.showEmail
+            ? Row(children: [
+                const Text('Email'),
+                const SizedBox(width: 8),
+                Expanded(child: TextField(
+                  controller: vm.nameController,
+                  onChanged: (s) => vm.setName(s),
+                )),
+              ])
+            : const SizedBox.shrink(),
+      ),
+    ]);
+  }
+}
+Output is ordinary Flutter code: const‑first, no XML at runtime, minimal wrappers. Perfect for hot reload.
+B. Standalone .fxr files (also hot‑reload friendly)
+Author a Razor/XAML file:
+# lib/pages/profile.fxr
+@component ProfilePage(vm: ProfileVM)
+<Scaffold>
+  <AppBar title="@vm.title" />
+  <Padding padding="16"><Text data="@vm.bio" /></Padding>
+</Scaffold>
+Your file builder will write lib/pages/profile.fxr.dart (a full Dart library). You import it:
+import 'pages/profile.fxr.dart'; // generated by the builder
+For this path, set the builder’s build_to: source so the generated .dart lands under lib/ where Flutter can see it.
+C. Hot reload loops that actually work
+Run two processes:
+Terminal A: flutter run (or via IDE). Hot reload is on by default.
+Terminal B: flutter pub run build_runner watch --delete-conflicting-outputs.
+Change the FXR literal (or .fxr file) and save:
+build_runner regenerates *.g.dart (inline) or *.fxr.dart (file mode).
+Flutter file watcher notices the modified Dart file.
+Hit Hot Reload (or enable “hot reload on save” in your IDE) → new widget code is applied.
+Tip: If you change the public API of a generated widget (constructor signature, class name), do a hot restart (not full restart). Normal content/layout changes hot‑reload fine.
+D. The packages (skeletons you can copy)
+1) fxr_annotations
+// lib/fxr_annotations.dart
+library fxr_annotations;
+
+class XamlWidget {
+  final String className;
+  final Type? dataType; // ViewModel type for typed bindings (optional)
+  const XamlWidget(this.className, {this.dataType});
+}
+2) fxr_generator – two builders
+Annotation builder (inline literal) → SharedPartBuilder (writes .g.dart).
+File builder (.fxr) → Builder with build_to: source (writes .fxr.dart next to source).
+builders.dart
+import 'package:build/build.dart';
+import 'package:source_gen/source_gen.dart';
+import 'src/inline_generator.dart';
+import 'src/file_builder.dart';
+
+Builder fxrInline(BuilderOptions _)   => SharedPartBuilder([InlineFxrGenerator()], 'fxr');
+Builder fxrFiles(BuilderOptions opts) => FxrFileBuilder(opts);
+build.yaml (in fxr_generator)
+builders:
+  fxr_inline:
+    import: "package:fxr_generator/builders.dart"
+    builder_factories: ["fxrInline"]
+    auto_apply: dependents
+    build_extensions: { ".dart": [".g.dart"] }
+    applies_builders: ["source_gen|combining_builder"]
+
+  fxr_files:
+    import: "package:fxr_generator/builders.dart"
+    builder_factories: ["fxrFiles"]
+    auto_apply: dependents
+    build_extensions: { ".fxr": [".fxr.dart"] }
+    build_to: source
+src/inline_generator.dart (annotation route)
+import 'package:build/build.dart';
+import 'package:source_gen/source_gen.dart';
+import 'package:analyzer/dart/element/element.dart';
+import 'package:fxr_annotations/fxr_annotations.dart';
+import 'package:fxr_compiler/fxr_compiler.dart';
+
+class InlineFxrGenerator extends GeneratorForAnnotation<XamlWidget> {
+  @override
+  String generateForAnnotatedElement(Element el, ConstantReader ann, BuildStep step) {
+    final field = el as TopLevelVariableElement;
+    if (!field.isConst) throw InvalidGenerationSourceError('FXR literal must be const.');
+
+    final className = ann.peek('className')!.stringValue;
+    final vmType = ann.peek('dataType')?.typeValue?.getDisplayString(withNullability: false);
+    final fxr = field.computeConstantValue()?.toStringValue() ?? '';
+
+    final compiled = compileFxrToPart(
+      literal: fxr,
+      className: className,
+      vmType: vmType,
+      libraryName: field.library?.name ?? '',
+    );
+
+    return '''
+      // GENERATED by fxr (inline)
+      part of '${step.inputId.pathSegments.last}';
+      $compiled
+    ''';
+  }
+}
+src/file_builder.dart (.fxr route)
+import 'package:build/build.dart';
+import 'package:fxr_compiler/fxr_compiler.dart';
+
+class FxrFileBuilder implements Builder {
+  FxrFileBuilder(BuilderOptions _);
+
+  @override
+  final buildExtensions = const { '.fxr': ['.fxr.dart'] };
+
+  @override
+  Future<void> build(BuildStep step) async {
+    final src = await step.readAsString(step.inputId); // registers dependency
+    final outId = step.inputId.changeExtension('.fxr.dart');
+
+    // You can extract @component Name(vm: Type) from the file header
+    final compiled = compileFxrFileToLibrary(source: src, sourcePath: step.inputId.path);
+
+    await step.writeAsString(outId, '''
+// GENERATED by fxr (file)
+$compiled
+''');
+  }
+}
+3) fxr_compiler – parser + emitter (outline)
+// lib/fxr_compiler.dart
+class FxrParser {
+  FxrAst parse(String source) {
+    // 1) Split into XML tokens and Razor tokens (@if/@for/@expr/@{...})
+    // 2) Build a tree of Element(attr, children) + ControlFlow nodes
+    // Keep source spans for good error messages.
+    throw UnimplementedError();
+  }
+}
+
+class FxrLowering {
+  final String? vmType;
+  FxrLowering({this.vmType});
+  DartIr lower(FxrAst ast) {
+    // Walk nodes:
+    //  - attributes → named args
+    //  - @expr: if looks like ValueListenable, mark needs-ValueListenableBuilder
+    //  - @if/@for: produce conditional/list IR
+    //  - text/data shorthands to Text widgets
+    throw UnimplementedError();
+  }
+}
+
+class DartEmitter {
+  final String className;
+  final String? vmType;
+  DartEmitter({required this.className, this.vmType});
+  String emit(DartIr ir) {
+    // render StatelessWidget/StatefulWidget,
+    // choose const constructors, hoist statics,
+    // wrap leafs w/ ValueListenableBuilder / AnimatedBuilder when required.
+    throw UnimplementedError();
+  }
+}
+
+// Convenience entrypoints used by the builders:
+String compileFxrToPart({required String literal, required String className, String? vmType, String? libraryName}) {
+  final ast = FxrParser().parse(literal);
+  final ir  = FxrLowering(vmType: vmType).lower(ast);
+  return DartEmitter(className: className, vmType: vmType).emit(ir);
+}
+
+String compileFxrFileToLibrary({required String source, required String sourcePath}) {
+  // Parse header, extract component name and vm type, then same as above
+  throw UnimplementedError();
+}
+4) fxr_runtime – tiny helpers (only if needed)
+library fxr_runtime;
+import 'package:flutter/widgets.dart';
+
+class InheritedFxVm<T> extends InheritedWidget {
+  final T vm;
+  const InheritedFxVm({super.key, required this.vm, required super.child});
+  static T of<T>(BuildContext c) => (c.dependOnInheritedWidgetOfExactType<InheritedFxVm<T>>()!).vm;
+  @override bool updateShouldNotify(InheritedFxVm<T> old) => !identical(vm, old.vm);
+}
+
+class ListenableBuilder extends StatelessWidget {
+  final Listenable listenable;
+  final Widget Function(BuildContext, Widget?) builder;
+  final Widget? child;
+  const ListenableBuilder({super.key, required this.listenable, required this.builder, this.child});
+  @override Widget build(BuildContext context) => AnimatedBuilder(animation: listenable, builder: builder, child: child);
+}
+E. App‑level build config
+pubspec.yaml (app)
+dev_dependencies:
+  build_runner: ^2.4.0
+  source_gen: ^1.5.0
+  analyzer: ^6.3.0
+  fxr_annotations: ^0.1.0   # your package
+  fxr_generator: ^0.1.0     # your package
+build.yaml (app)
+targets:
+  $default:
+    builders:
+      fxr_generator:fxr_inline:
+        generate_for: ['lib/**.dart']      # inline literal mode
+      fxr_generator:fxr_files:
+        generate_for: ['lib/**.fxr']       # file mode (optional)
+Run watchers in a second terminal:
+flutter pub run build_runner watch --delete-conflicting-outputs
+F. How/why hot reload remains fast
+Inline mode uses part files in the same library → changes are just another Dart edit.
+build_runner watch regenerates within milliseconds for small edits; Flutter detects the modified file and hot‑reloads.
+Generated code is plain Dart widgets, so Flutter’s incremental reloader can swap methods/bodies without restart.
+For heavy structure changes (class rename/constructor shape), do a hot restart (common with any codegen).
+G. Practical compiler rules (DX + perf)
+Const first: prefer const constructors, inline constant TextStyle, EdgeInsets, Color.
+Minimal rebuild scopes: wrap only the leaf that reads a listenable (use ValueListenableBuilder over AnimatedBuilder when you can).
+Controller ownership: for two‑way binding, require controllers to live on the VM; never allocate them in the widget.
+Shorthands: "16" → EdgeInsets.all(16), "16,8" → EdgeInsets.symmetric(...), "#AARRGGBB" → Color(0xAARRGGBB).
+Inline widget attributes: allow decoration="<InputDecoration labelText='Name' />" (you’ll parse a tiny XML snippet and inline as Dart).
+Errors: throw InvalidGenerationSourceError with source spans; include comments in output like:
+// fxr: pages/counter.fx.dart:12:5-12:29
+so an editor plugin can “Go to FXR”.
+H. Test strategy
+Unit‑test your parser (source → AST) and emitter (AST → Dart).
+Golden tests: the compiler can emit a pump() helper for each component; then snapshot in Flutter tests.
+Regression tests: keep sample FXR files and compare against expected .g.dart with a small normalizer.
+I. When you need runtime loading
+For CMS/A/B templates, add a runtime loader that supports a safe subset (x:If, x:For, {bind}, {wire}) and reuse your compile‑time tags/attributes and decoders. Keep it optional so production apps pay zero for XML parsing.
+TL;DR
+Build your XAML→Dart compiler as a standard build_runner generator (inline part + optional file builder).
+Output idiomatic Flutter to keep hot reload fast.
+Run build_runner watch alongside flutter run and you have a tight, Razor‑like dev loop today—no language changes, no VM hacks.
+If you’d like, I can turn the skeleton above into a minimalist Git layout (five small packages + an example app) so you can clone and run build_runner + flutter run immediately.
+You said:
+I was also asking for out initial concept xaml paired with dart
+ChatGPT said:
+
+Thought for 2m 45s
+Got it—you want the paired model: a XAML file plus a Dart “code‑behind” that compile together, like WPF’s *.xaml + .xaml.cs, but producing idiomatic Flutter and working smoothly with hot reload. Below is a concrete, minimal design that you can implement today with build_runner, along with example files and the generator wiring. I’ll show two pairing patterns; pick one:
+Pattern A (recommended): Mixin code‑behind – XAML compiles to a mixin that implements build(); your Dart class holds the VM, the mixin does the UI.
+Pattern B (simplest): Builder function – XAML compiles to a private function; your Dart class’s build() just calls it.
+Both keep the public widget API shape stable, so change cycles hot‑reload without restarts.
+1) Directory & file layout
+lib/
+  ui/
+    counter_page.xaml          # paired markup
+    counter_page.dart          # paired code-behind (you write this)
+packages/
+  fx_codegen/                  # your build_runner builder + compiler
+  fx_runtime/                  # tiny helpers (optional)
+2) XAML (Flutter‑first) — lib/ui/counter_page.xaml
+<Page xmlns="urn:flutter" xmlns:x="urn:fx"
+      x:Class="ui/CounterPage"            <!-- points to code-behind class -->
+      x:DataType="CounterVM">
+
+  <Scaffold>
+    <AppBar title="{bind vm.title}" />
+
+    <Padding padding="16">
+      <Column fx:gap="12">
+        <Text data="{bind vm.count.value}" style="{val TextStyle(fontSize: 32)}" />
+
+        <Row fx:gap="8">
+          <FilledButton onPressed="OnIncrement">   <!-- code-behind handler -->
+            <Text data="+" />
+          </FilledButton>
+
+          <FilledButton onPressed="OnDecrement" enabled="{bind vm.canDecrement.value}">
+            <Text data="-" />
+          </FilledButton>
+        </Row>
+
+        <TextField controller="{bind vm.nameController}" onChanged="{wire vm.setName}" />
+      </Column>
+    </Padding>
+  </Scaffold>
+</Page>
+Notes
+Tags/attributes use real Flutter names.
+Bindings reference your VM (vm.) because we pair with a code‑behind that owns vm.
+Event attributes can be either a code‑behind method name (e.g., OnIncrement) or a wire to a VM method.
+3) Code‑behind (Pattern A: mixin code‑behind) — lib/ui/counter_page.dart
+import 'package:flutter/material.dart';
+import '../vm/counter_vm.dart';
+
+part 'counter_page.g.dart';  // <-- generated from the .xaml
+
+/// Your public widget API stays stable — great for hot reload.
+/// The mixin (_$CounterPageView) generated from XAML implements `build()`.
+class CounterPage extends StatelessWidget with _$CounterPageView {
+  final CounterVM vm;
+  const CounterPage({super.key, required this.vm});
+
+  // Optional code-behind event handlers referenced by XAML:
+  void OnIncrement(BuildContext context) => vm.increment();
+  void OnDecrement(BuildContext context) => vm.decrement();
+}
+The generator writes the part file counter_page.g.dart with something like:
+// GENERATED. Part of 'counter_page.dart'.
+part of 'counter_page.dart';
+
+mixin _$CounterPageView on StatelessWidget {
+  CounterVM get vm; // required by the mixin
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: AnimatedBuilder(animation: vm, builder: (_, __) => Text(vm.title)),
+      ),
+      body: const Padding(padding: EdgeInsets.all(16), child: _CounterBody()),
+    );
+  }
+}
+
+class _CounterBody extends StatelessWidget {
+  const _CounterBody();
+
+  @override
+  Widget build(BuildContext context) {
+    final host = context.findAncestorWidgetOfExactType<CounterPage>()!;
+    final vm = host.vm;
+
+    return Column(children: [
+      ValueListenableBuilder<int>(
+        valueListenable: vm.count,
+        builder: (_, v, __) => Text('$v', style: const TextStyle(fontSize: 32)),
+      ),
+      Row(children: [
+        FilledButton(onPressed: () => host.OnIncrement(context), child: const Text('+')),
+        ValueListenableBuilder<bool>(
+          valueListenable: vm.canDecrement,
+          builder: (_, ok, __) =>
+              FilledButton(onPressed: ok ? () => host.OnDecrement(context) : null, child: const Text('-')),
+        ),
+      ]),
+      TextField(controller: vm.nameController, onChanged: vm.setName),
+    ]);
+  }
+}
+Why this pairs well + hot reloads
+Your CounterPage class signature never changes. Edits in XAML only touch the generated mixin & private widgets → hot reload patches method bodies in place.
+Code‑behind methods (OnIncrement, OnDecrement) are your own Dart code; updating them also hot‑reloads normally.
+4) Alternative (Pattern B: builder function) — even simpler
+Code‑behind:
+import 'package:flutter/material.dart';
+import '../vm/counter_vm.dart';
+
+part 'counter_page.g.dart';
+
+class CounterPage extends StatelessWidget {
+  final CounterVM vm;
+  const CounterPage({super.key, required this.vm});
+
+  @override
+  Widget build(BuildContext context) => $buildCounterPage(context, this);
+  // ^ generated function from XAML; keeps API shape stable
+  void OnIncrement(BuildContext c) => vm.increment();
+  void OnDecrement(BuildContext c) => vm.decrement();
+}
+Generated part:
+part of 'counter_page.dart';
+
+Widget $buildCounterPage(BuildContext context, CounterPage host) {
+  final vm = host.vm;
+  // ...same widget tree as above...
+}
+Pick A (mixin) if you like “XAML implements build”, or B (function) if you prefer explicit control in code‑behind.
+5) Builder wiring (works today)
+App pubspec.yaml
+dependencies:
+  flutter:
+    sdk: flutter
+  fx_runtime:
+    path: ../packages/fx_runtime   # optional tiny helpers
+
+dev_dependencies:
+  build_runner: ^2.4.0
+  fx_codegen:
+    path: ../packages/fx_codegen
+App build.yaml
+targets:
+  $default:
+    builders:
+      fx_codegen:xaml:
+        generate_for: ['lib/**.xaml']
+        options:
+          build_style: 'mixin'     # or 'function'
+Generator registration — packages/fx_codegen/lib/builder.dart
+import 'package:build/build.dart';
+import 'src/xaml_builder.dart';
+
+Builder xamlBuilder(BuilderOptions options) => XamlPairBuilder(options);
+Builder impl — packages/fx_codegen/lib/src/xaml_builder.dart
+import 'package:build/build.dart';
+import 'package:xml/xml.dart';
+import 'package:path/path.dart' as p;
+import 'compiler/compile.dart';
+
+class XamlPairBuilder implements Builder {
+  XamlPairBuilder(this.options);
+  final BuilderOptions options;
+
+  @override
+  Map<String, List<String>> get buildExtensions => const {
+    '.xaml': ['.g.dart'],          // write next to the code-behind (same basename)
+  };
+
+  @override
+  Future<void> build(BuildStep step) async {
+    final xaml = await step.readAsString(step.inputId);
+    final xml = XmlDocument.parse(xaml);
+    final page = xml.rootElement;
+
+    // Read x:Class and (optionally) x:DataType
+    final xns = 'urn:fx';
+    final classAttr = page.getAttribute('Class', namespace: xns) ?? 
+                      page.getAttribute('x:Class') ?? 
+                      _classFromFilename(step.inputId);
+    final vmType = page.getAttribute('DataType', namespace: xns) ?? 'Object';
+
+    // Resolve paired Dart file (same basename, .dart)
+    final dartId = AssetId(step.inputId.package,
+        p.setExtension(step.inputId.path, '.dart'));
+    final exists = await step.canRead(dartId);
+    if (!exists) {
+      log.severe('Expected code-behind ${dartId.path} for ${step.inputId.path}. Create it and add "part \'${p.basenameWithoutExtension(step.inputId.path)}.g.dart\';".');
+      return;
+    }
+
+    final buildStyle = (options.config['build_style'] as String?) ?? 'mixin';
+    final generated = compileXamlToDart(page, classAttr, vmType, buildStyle: buildStyle);
+
+    final outId = AssetId(step.inputId.package,
+        p.setExtension(step.inputId.path, '.g.dart'));
+    await step.writeAsString(outId, '''
+// GENERATED from ${p.basename(step.inputId.path)}
+part of '${p.basename(dartId.path)}';
+
+$generated
+''');
+  }
+
+  String _classFromFilename(AssetId id) {
+    final base = p.basenameWithoutExtension(id.path); // counter_page
+    return base.split(RegExp(r'[_\- ]+')).map((s) => s[0].toUpperCase()+s.substring(1)).join();
+  }
+}
+Builder registration — packages/fx_codegen/build.yaml
+builders:
+  xaml:
+    import: "package:fx_codegen/builder.dart"
+    builder_factories: ["xamlBuilder"]
+    build_extensions: { ".xaml": [".g.dart"] }
+    auto_apply: dependents
+    build_to: source            # <<< critical for hot reload (writes into lib/)
+6) Compiler sketch — compileXamlToDart(...)
+Very small proof‑of‑concept (only a few widgets) that outputs the mixin (Pattern A):
+String compileXamlToDart(XmlElement page, String className, String vmType, {required String buildStyle}) {
+  final buffer = StringBuffer();
+
+  if (buildStyle == 'mixin') {
+    buffer.writeln('mixin _\$$className' 'View on StatelessWidget {');
+    buffer.writeln('  $vmType get vm;');
+    buffer.writeln('  @override Widget build(BuildContext context) {');
+    buffer.write('    return ');
+    buffer.write(_emitWidget(page.children.whereType<XmlElement>().first)); // <Scaffold>...
+    buffer.writeln('; }');
+    buffer.writeln('}');
+  } else {
+    buffer.writeln('Widget \$build$className(BuildContext context, $className host) {');
+    buffer.writeln('  final $vmType vm = host.vm;');
+    buffer.write('  return ');
+    buffer.write(_emitWidget(page.children.whereType<XmlElement>().first));
+    buffer.writeln('; }');
+  }
+
+  return buffer.toString();
+}
+
+String _emitWidget(XmlElement e) {
+  // Extremely small mapper: Scaffold/AppBar/Padding/Column/Row/Text/FilledButton/TextField
+  switch (e.name.local) {
+    case 'Scaffold':
+      final appBar = e.children.whereType<XmlElement>().firstWhere((c) => c.name.local=='AppBar', orElse: ()=>XmlElement(XmlName('none')));
+      final body   = e.children.whereType<XmlElement>().firstWhere((c) => c.name.local!='AppBar', orElse: ()=>XmlElement(XmlName('none')));
+      final app = appBar.name.local=='none' ? 'null' : _emitWidget(appBar);
+      final bod = body.name.local=='none'   ? 'const SizedBox.shrink()' : _emitWidget(body);
+      return 'Scaffold(appBar: $app, body: $bod)';
+    case 'AppBar':
+      final titleAttr = e.getAttribute('title');
+      if (titleAttr != null && titleAttr.contains('vm.')) {
+        // crude: if it's a vm expression, wrap in AnimatedBuilder
+        return 'AppBar(title: AnimatedBuilder(animation: vm, builder: (_, __) => Text(vm.title)))';
+      }
+      return 'const AppBar()';
+    case 'Padding':
+      final pad = e.getAttribute('padding') ?? '16';
+      final child = e.children.whereType<XmlElement>().firstOrNull;
+      return 'Padding(padding: EdgeInsets.all($pad), child: ${child!=null?_emitWidget(child):'SizedBox.shrink()'})';
+    case 'Column':
+      final gap = e.getAttribute('fx:gap') ?? '0';
+      final children = e.children.whereType<XmlElement>().map(_emitWidget).join(', ');
+      return 'Column(children: [$children])'; // gap handling omitted for brevity
+    case 'Row':
+      final childrenR = e.children.whereType<XmlElement>().map(_emitWidget).join(', ');
+      return 'Row(children: [$childrenR])';
+    case 'Text':
+      final data = e.getAttribute('data');
+      if (data != null && data.contains('vm.count.value')) {
+        return 'ValueListenableBuilder<int>(valueListenable: vm.count, builder: (_, v, __) => Text("\$v", style: const TextStyle(fontSize: 32)))';
+      }
+      final inner = e.innerText.trim();
+      return 'Text(${inner.isEmpty ? "' '" : "'$inner'"}${_style(e)})';
+    case 'FilledButton':
+      final onPressed = e.getAttribute('onPressed');
+      final enabled   = e.getAttribute('enabled');
+      final child     = e.children.whereType<XmlElement>().firstOrNull;
+      if (enabled == '{bind vm.canDecrement.value}') {
+        return 'ValueListenableBuilder<bool>(valueListenable: vm.canDecrement, builder: (_, ok, __) => FilledButton(onPressed: ok ? () => OnDecrement(context) : null, child: ${child!=null?_emitWidget(child):'const SizedBox.shrink()'}))';
+      }
+      final target = onPressed == 'OnIncrement' ? 'OnIncrement' : 'OnDecrement';
+      return 'FilledButton(onPressed: () => $target(context), child: ${child!=null?_emitWidget(child):'const SizedBox.shrink()'})';
+    case 'TextField':
+      return 'TextField(controller: vm.nameController, onChanged: vm.setName)';
+    default:
+      return 'const SizedBox.shrink()';
+  }
+}
+
+String _style(XmlElement e) {
+  final s = e.getAttribute('style');
+  if (s == '{val TextStyle(fontSize: 32)}') return ', style: const TextStyle(fontSize: 32)';
+  return '';
+}
+This is intentionally tiny—just enough to prove the pairing and hot‑reload loop. Replace the crude checks with a real expression/attribute grammar as you evolve.
+7) Running with hot reload
+Start Flutter:
+flutter run
+Start the builder:
+dart run build_runner watch --delete-conflicting-outputs
+Edit counter_page.xaml and save → the builder rewrites counter_page.g.dart.
+Press Hot Reload (or enable “reload on save” in your IDE) → your UI updates.
+If you changed only markup/events, hot reload is enough.
+If you changed the public class signature in counter_page.dart (rare), do hot restart.
+Tips to keep hot reload smooth
+Keep the code‑behind class shape stable (fields/constructors).
+Put most generated content inside method bodies or private widgets.
+Keep controllers in the VM, not inside generated widgets.
+Prefer const constructors and leaf‑level ValueListenableBuilder/AnimatedBuilder to minimize rebuilds.
+8) Events, bindings, names
+Events: in XAML onPressed="OnIncrement" resolves to a method in the code‑behind. The generator emits () => OnIncrement(context).
+VM bindings: {bind vm.count.value} → ValueListenableBuilder (or your chosen reactive primitive). {bind vm.title} → AnimatedBuilder on vm if vm is ChangeNotifier.
+x:Name: generate Key('Name') for DevTools. Only generate GlobalKey when strictly necessary (e.g., Form) to avoid performance pitfalls.
+9) If you prefer pure Dart with a paired literal
+Instead of a .xaml file, you can keep the pair inside counter_page.dart and annotate a const literal. The generator finds it and writes the same mixin/function part. (This is the inline/literal path we discussed earlier; the pairing semantics are identical.)
+TL;DR
+Put counter_page.xaml and counter_page.dart side‑by‑side.
+The builder reads x:Class to pair them and generates part 'counter_page.g.dart' implementing either a mixin (implements build) or a builder function (called from your build).
+Run flutter run + build_runner watch. Edits to XAML regenerate the part; hot reload applies immediately.
+Bindings/events are resolved either to your VM (vm.*) or code‑behind methods (OnIncrement).
+If you want, I can package this into a tiny repo (builder + sample VM + page) so you can try the pairing pattern in a few minutes.
+You said:
+So how would I build xaml paired with dart code behind to dart code gen / compiler using dart packaging / build system so it makes it still possible to work with dart code and hot reload enabled workloads dev loops? 
+ChatGPT said:
+
+Thought for 3m 12s
+Absolutely—you can build a paired XAML + Dart code‑behind compiler on today’s Dart/Flutter toolchain and keep a tight hot‑reload loop. Below is a concrete, copy‑pasteable plan:
+1) What the pairing looks like (DX)
+For each screen you own two files side‑by‑side:
+lib/pages/profile/
+  profile.fxaml          # markup (Flutter-first XAML)
+  profile.dart           # code-behind (Dart) – owns VM and handlers
+  profile.fx.g.dart      # GENERATED (abstract base + build() from XAML)
+.fxaml declares the widget’s name and VM type.
+The generator produces an abstract base class (_$ProfilePageBase) that implements build() and declares abstract handler methods inferred from your XAML events.
+Your code‑behind extends the base and implements those methods.
+The generated file lives under lib/ (so Flutter sees it) and is included with a part directive → hot reload works.
+2) Minimal authoring examples
+lib/pages/profile/profile.fxaml
+<Page xmlns="urn:flutter"
+      xmlns:x="urn:fx"
+      x:Class="pages/ProfilePage"
+      x:DataType="ProfileVM">
+
+  <Scaffold>
+    <appBar>
+      <AppBar title="{bind vm.title}" />
+    </appBar>
+
+    <body>
+      <Padding padding="16">
+        <Column childrenSpacing="12">
+
+          <Text data="Name" />
+          <TextField
+            controller="{bind vm.nameController, mode=TwoWay}"
+            onChanged="@onNameChanged" />
+
+          <Text data="Email" />
+          <TextField
+            controller="{bind vm.emailController, mode=TwoWay}" />
+
+          <FilledButton onPressed="@onTapSave">
+            <Text data="Save" />
+          </FilledButton>
+
+          <x:If test="{bind vm.isSaving}">
+            <Padding padding="8"><CircularProgressIndicator /></Padding>
+          </x:If>
+
+        </Column>
+      </Padding>
+    </body>
+  </Scaffold>
+</Page>
+Flutter‑first: tags/props are Flutter’s (TextField.onChanged, FilledButton.onPressed).
+lib/pages/profile/profile.dart (code‑behind)
+import 'package:flutter/material.dart';
+import '../../vm/profile_vm.dart';
+
+part 'profile.fx.g.dart'; // generated from profile.fxaml
+
+class ProfilePage extends _$ProfilePageBase {
+  final ProfileVM vm;
+  const ProfilePage(this.vm, {super.key});
+
+  // abstract handlers declared in the base are implemented here:
+  @override
+  void onTapSave() => vm.save();
+
+  @override
+  void onNameChanged(String value) => vm.setName(value);
+}
+Generated (conceptual) lib/pages/profile/profile.fx.g.dart
+// GENERATED — do not edit.
+part of 'profile.dart';
+
+abstract class _$ProfilePageBase extends StatelessWidget {
+  const _$ProfilePageBase({super.key});
+
+  // Code-behind must supply these:
+  ProfileVM get vm;
+  void onTapSave();
+  void onNameChanged(String value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: AnimatedBuilder(animation: vm, builder: (_, __) => Text(vm.title)),
+      ),
+      body: const Padding(padding: EdgeInsets.all(16), child: _Body()),
+    );
+  }
+}
+
+class _Body extends StatelessWidget {
+  const _Body();
+
+  @override
+  Widget build(BuildContext context) {
+    final host = context.findAncestorWidgetOfExactType<_$ProfilePageBase>()!;
+    final vm = host.vm;
+
+    return Column(children: [
+      const Text('Name'),
+      TextField(controller: vm.nameController, onChanged: host.onNameChanged),
+      const SizedBox(height: 12),
+      const Text('Email'),
+      TextField(controller: vm.emailController),
+      const SizedBox(height: 12),
+      FilledButton(onPressed: host.onTapSave, child: const Text('Save')),
+      ValueListenableBuilder<bool>(
+        valueListenable: vm.isSaving,
+        builder: (_, saving, __) =>
+          saving ? const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator())
+                 : const SizedBox.shrink(),
+      ),
+    ]);
+  }
+}
+3) Packages you create
+fx_annotations – (optional) constants/metadata shared by user code and the builder.
+fx_compiler – pure Dart library (no build_runner): parser + lowering + Dart emitter.
+fx_codegen – build_runner glue that reads .fxaml, calls fx_compiler, writes .fx.g.dart.
+fx_runtime – tiny helpers used by generated code when needed (e.g., ListenableBuilder, resource provider).
+4) App pubspec.yaml (what an app depends on)
+dependencies:
+  flutter:
+    sdk: flutter
+  fx_runtime: ^0.1.0          # your tiny runtime (or path: ../packages/fx_runtime)
+
+dev_dependencies:
+  build_runner: ^2.4.0
+  fx_codegen: ^0.1.0          # your builder (or path: ../packages/fx_codegen)
+5) Builder registration (in fx_codegen)
+packages/fx_codegen/build.yaml
+builders:
+  xaml_pair:
+    import: "package:fx_codegen/builder.dart"
+    builder_factories: ["xamlPairBuilder"]
+    build_extensions: { ".fxaml": [".fx.g.dart"] }
+    build_to: source                 # IMPORTANT for Flutter to see the file
+    auto_apply: dependents
+packages/fx_codegen/lib/builder.dart
+import 'package:build/build.dart';
+import 'src/xaml_pair_builder.dart';
+
+Builder xamlPairBuilder(BuilderOptions _) => XamlPairBuilder();
+packages/fx_codegen/lib/src/xaml_pair_builder.dart
+import 'package:build/build.dart';
+import 'package:xml/xml.dart';
+import 'package:path/path.dart' as p;
+import 'package:fx_compiler/fx_compiler.dart';
+
+class XamlPairBuilder implements Builder {
+  @override
+  final buildExtensions = const { '.fxaml': ['.fx.g.dart'] };
+
+  @override
+  Future<void> build(BuildStep step) async {
+    final src = await step.readAsString(step.inputId);              // registers dependency
+    final doc = XmlDocument.parse(src);
+    final page = doc.rootElement;
+
+    // read pairing metadata (x:Class & x:DataType)
+    final xns = page.getAttributeNode('xmlns:x')?.value ?? 'urn:fx';
+    String? className =
+        page.getAttribute('Class', namespace: xns) ??
+        page.getAttribute('x:Class');                               // allow either style
+    className ??= _classFromFile(step.inputId);                      // fallback
+
+    final vmType =
+        page.getAttribute('DataType', namespace: xns) ??
+        page.getAttribute('x:DataType') ??
+        'Object';
+
+    // The code-behind Dart file must live next to the .fxaml
+    final codeBehindId = AssetId(step.inputId.package,
+        p.setExtension(step.inputId.path, '.dart'));
+    if (!await step.canRead(codeBehindId)) {
+      log.severe('Missing code-behind ${codeBehindId.path} for ${step.inputId.path}. '
+                 'Create it and add: part \'${p.basename(step.inputId.path)}.g.dart\';');
+      return;
+    }
+
+    // Compile XAML -> Dart base class + build()
+    final compiled = compileFxamlToDartBase(
+      xamlSource: src,
+      className: className,
+      vmType: vmType,
+      // you may pass options: style = 'abstract-base' or 'function'
+    );
+
+    final outId = AssetId(step.inputId.package,
+        p.setExtension(step.inputId.path, '.fx.g.dart'));
+    await step.writeAsString(outId, '''
+// GENERATED from ${p.basename(step.inputId.path)}
+part of '${p.basename(codeBehindId.path)}';
+
+$compiled
+''');
+  }
+
+  String _classFromFile(AssetId id) {
+    final base = p.basenameWithoutExtension(id.path); // profile
+    return base[0].toUpperCase() + base.substring(1) + 'Page';
+  }
+}
+6) Compiler core (in fx_compiler)
+You’ll keep parsing and emission separate. Here’s a compact outline:
+// fx_compiler.dart
+import 'package:xml/xml.dart';
+
+String compileFxamlToDartBase({
+  required String xamlSource,
+  required String className,
+  required String vmType,
+}) {
+  final xml = XmlDocument.parse(xamlSource);
+  final page = xml.rootElement;
+
+  final body = _firstChild(page, 'Scaffold'); // for simplicity; handle generically in real code
+  final appBar = _firstChild(body, 'AppBar');
+  final padding = _firstChild(body, 'Padding');
+  final column  = _firstChild(padding, 'Column');
+
+  // Discover handler names and their function types from attributes:
+  // e.g., TextField.onChanged (ValueChanged<String>) -> void onNameChanged(String)
+  final handlers = <_Handler>[
+    if (_hasAttr(column, 'FilledButton', 'onPressed')) _Handler('onTapSave', 'void Function()'),
+    if (_hasAttr(column, 'TextField', 'onChanged'))    _Handler('onNameChanged', 'void Function(String)'),
+  ];
+
+  final abstractMethods = handlers.map((h) => _abstract(h)).join('\n  ');
+
+  final buildMethod = '''
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: AnimatedBuilder(animation: vm, builder: (_, __) => Text(vm.title)),
+      ),
+      body: const Padding(padding: EdgeInsets.all(16), child: _Body()),
+    );
+  }
+''';
+
+  final bodyWidget = '''
+class _Body extends StatelessWidget {
+  const _Body();
+  @override
+  Widget build(BuildContext context) {
+    final host = context.findAncestorWidgetOfExactType<_\$${className}Base>()!;
+    final vm = host.vm;
+
+    return Column(children: [
+      const Text('Name'),
+      TextField(controller: vm.nameController, onChanged: host.onNameChanged),
+      const SizedBox(height: 12),
+      const Text('Email'),
+      TextField(controller: vm.emailController),
+      const SizedBox(height: 12),
+      FilledButton(onPressed: host.onTapSave, child: const Text('Save')),
+      ValueListenableBuilder<bool>(
+        valueListenable: vm.isSaving,
+        builder: (_, saving, __) =>
+          saving ? const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator())
+                 : const SizedBox.shrink(),
+      ),
+    ]);
+  }
+}
+''';
+
+  return '''
+abstract class _\$${className}Base extends StatelessWidget {
+  const _\$${className}Base({super.key});
+  $vmType get vm;
+
+  // Handlers inferred from XAML:
+  $abstractMethods
+
+$buildMethod
+}
+
+$bodyWidget
+''';
+}
+
+// Helpers (placeholder stubs; make these generic in your real compiler)
+XmlElement _firstChild(XmlElement e, String tag) =>
+    e.children.whereType<XmlElement>().firstWhere((c) => c.name.local == tag);
+
+bool _hasAttr(XmlElement parent, String tag, String attr) =>
+  parent.children.whereType<XmlElement>()
+        .any((c) => c.name.local == tag && c.getAttribute(attr) != null);
+
+class _Handler { _Handler(this.name, this.type);
+  final String name; final String type; }
+
+String _abstract(_Handler h) {
+  // Map 'void Function(String)' -> 'void onNameChanged(String value);'
+  final match = RegExp(r'void Function\((.*)\)').firstMatch(h.type);
+  final params = (match == null || match.group(1)!.isEmpty) ? '' : '${match.group(1)!} value';
+  return 'void ${h.name}($params);';
+}
+Replace the “toy” traversal with a real AST + registry:
+A widget registry describes constructor parameters and event types for each widget (TextField.onChanged: ValueChanged<String>?).
+During lowering, bindings ({bind vm.*}) decide where to put ValueListenableBuilder vs AnimatedBuilder.
+Emit const wherever possible and keep reactive wrappers as close to the leaf as you can.
+7) Run it with hot reload
+Start Flutter:
+flutter run
+Start the builder:
+dart run build_runner watch --delete-conflicting-outputs
+Edit either profile.fxaml or profile.dart, save:
+builder regenerates profile.fx.g.dart
+Flutter sees file change → hot reload applies it
+Hot restart only if you change the public API of your code‑behind class (constructor, class name).
+8) Design choices that keep hot reload snappy
+build_to: source so generated files live under lib/ (picked up by Flutter’s file watcher).
+Use a part file tied to the code‑behind library to avoid import shuffling.
+Keep the code‑behind class stable; regenerate only method bodies/private widgets for most edits.
+Put ephemeral controllers/state in the VM or in a generated StatefulWidget base (toggle via an x:Stateful="true" flag if you need it).
+Prefer const constructors and wrap only the leaf that depends on a Listenable.
+9) Optional variations
+Function builder instead of abstract base: generate Widget $buildProfilePage(ProfileVM vm, {required void Function() onTapSave, ...}) and call it from build(). Simpler, but less “XAML code‑behind” feel.
+Razor style .fxr (single file mixing XAML and @dart) → same compiler backend, different front‑end.
+Runtime loader for CMS/A/B tests → keep it as a separate small package that understands a safe subset (x:If, x:For, {bind}, {wire}).
+10) A tiny VM matching the sample
+class ProfileVM with ChangeNotifier {
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+  final isSaving = ValueNotifier<bool>(false);
+
+  String get title => 'Edit profile';
+
+  void setName(String s) { if (s != nameController.text) { nameController.text = s; notifyListeners(); } }
+
+  Future<void> save() async {
+    isSaving.value = true;
+    try {
+      // persist...
+    } finally {
+      isSaving.value = false;
+    }
+  }
+}
+Summary
+Pair .fxaml + .dart.
+Generator reads x:Class/x:DataType, emits an abstract base implementing build() and declaring handlers.
+Your code‑behind extends the base and provides the VM + handlers.
+Configure the builder with build_to: source and part the generated file into the code‑behind library.
+Run flutter run + build_runner watch → hot reload works like a normal Flutter app.
+If you’d like, I can expand the “toy” compiler into a small repo (builder + compiler + example) so you can run it and inspect the generated Dart right away.
+
+
+No file chosenNo file chosen
+ChatGPT can make mistakes. Check important info. See Cookie Preferences.

@@ -1,0 +1,50 @@
+{
+  "widgets": [
+    {
+      "tag": "Page",
+      "class": "FxPage",
+      "import": "package:seven_gui_app/ui/fx_widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "child": { "name": "child", "type": "Widget", "isChildProperty": true }
+      }
+    },
+    {
+      "tag": "Column",
+      "class": "Column",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "children": { "name": "children", "type": "List<Widget>", "isList": true }
+      }
+    },
+    {
+      "tag": "Row",
+      "class": "Row",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "children": { "name": "children", "type": "List<Widget>", "isList": true }
+      }
+    },
+    {
+      "tag": "Text",
+      "class": "FxText",
+      "import": "package:seven_gui_app/ui/fx_widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "data": { "name": "data", "type": "String", "required": true }
+      }
+    },
+    {
+      "tag": "ElevatedButton",
+      "class": "ElevatedButton",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "onPressed": { "name": "onPressed", "type": "VoidCallback", "supportsBinding": false },
+        "child": { "name": "child", "type": "Widget", "isChildProperty": true }
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+<ListView items="{bind path=people}">
+  <x:ItemTemplate x:DataType="Person">
+    <ListTile title="{bind path=name}" subtitle="{bind path=email}" />
+  </x:ItemTemplate>
+</ListView>

@@ -1,0 +1,20 @@
+name: seven_gui_app
+version: 0.1.0
+description: Sample 7GUIs counter demo powered by dart2xaml.
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  xaml_runtime:
+    path: ../../packages/xaml_runtime
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  build_runner: ^2.4.10
+  dart2xaml:
+    path: ../../packages/dart2xaml
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/registry/flutter_core.json

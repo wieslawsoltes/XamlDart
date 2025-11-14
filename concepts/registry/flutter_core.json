@@ -1,0 +1,45 @@
+{
+  "$schema": "https://xamldart.dev/schema/widget-registry.schema.json",
+  "version": 1,
+  "namespaces": [
+    { "prefix": "", "uri": "urn:flutter", "package": "package:flutter/material.dart" },
+    { "prefix": "x", "uri": "urn:fx", "package": "package:xaml_runtime/runtime.dart" }
+  ],
+  "widgets": [
+    {
+      "tag": "Scaffold",
+      "class": "Scaffold",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "canAcceptChildren": false,
+      "properties": {
+        "appBar": { "name": "appBar", "type": "PreferredSizeWidget", "isChildProperty": true },
+        "body": { "name": "body", "type": "Widget", "isChildProperty": true },
+        "floatingActionButton": { "name": "floatingActionButton", "type": "Widget", "isChildProperty": true },
+        "backgroundColor": { "name": "backgroundColor", "type": "Color" }
+      }
+    },
+    {
+      "tag": "Column",
+      "class": "Column",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "children": { "name": "children", "type": "List<Widget>", "isList": true },
+        "mainAxisAlignment": { "name": "mainAxisAlignment", "type": "MainAxisAlignment" },
+        "crossAxisAlignment": { "name": "crossAxisAlignment", "type": "CrossAxisAlignment" },
+        "mainAxisSize": { "name": "mainAxisSize", "type": "MainAxisSize" }
+      }
+    },
+    {
+      "tag": "Text",
+      "class": "Text",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "data": { "name": "data", "type": "String", "required": true },
+        "style": { "name": "style", "type": "TextStyle" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="pages/CounterPage" x:DataType="CounterVM">
+  <Scaffold>
+    <appBar>
+      <AppBar title="{bind path=title}" />
+    </appBar>
+
+    <body>
+      <Padding padding="{val EdgeInsets.all(16)}">
+        <Column mainAxisSize="min" childrenSpacing="{val 12}">
+          <Text data="{bind path=count}" style="{val TextStyle(fontSize: 32)}" />
+
+          <Row childrenSpacing="{val 8}">
+            <ElevatedButton onPressed="{wire method=increment}" child="{val Text('+')}" />
+            <ElevatedButton 
+              onPressed="{wire method=decrement}" 
+              enabled="{bind path=canDecrement}" 
+              child="{val Text('-')}" />
+          </Row>
+
+          <Row childrenSpacing="{val 8}">
+            <Text data="Name" />
+            <Expanded>
+              <TextField
+                controller="{bind path=nameController, mode=TwoWay}" />
+            </Expanded>
+          </Row>
+
+          <x:If test="{bind path=showEmail}">
+            <Row childrenSpacing="{val 8}">
+              <Text data="Email" />
+              <Expanded>
+                <TextField controller="{bind path=emailController, mode=TwoWay}" />
+              </Expanded>
+            </Row>
+          </x:If>
+        </Column>
+      </Padding>
+    </body>
+  </Scaffold>
+</Page>

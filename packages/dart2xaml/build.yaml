@@ -1,0 +1,14 @@
+targets:
+  $default:
+    builders:
+      dart2xaml|xaml_builder:
+        enabled: true
+
+builders:
+  xaml_builder:
+    import: "package:dart2xaml/src/builder.dart"
+    builder_factories: ["xamlBuilder"]
+    build_extensions: {".xaml": [".xaml.dart"]}
+    auto_apply: dependents
+    build_to: source
+    applies_builders: []

@@ -1,0 +1,41 @@
+@component CounterPage(vm: CounterVM) // generates a StatelessWidget by default
+@imports {
+  package:flutter/material.dart,
+  package:your_app/vm/counter_vm.dart
+}
+
+<!-- Markup + inline Dart expressions -->
+<Scaffold>
+  <AppBar title="@vm.title" />
+
+  <Padding padding="16">
+    <Column gap="12">
+      <Text data="@vm.count" style="{val TextStyle(fontSize: 32)}" />
+
+      <Row gap="8">
+        <FilledButton onPressed="@vm.increment"><Text data="+" /></FilledButton>
+        <FilledButton onPressed="@vm.decrement" enabled="@vm.canDecrement">
+          <Text data="-" />
+        </FilledButton>
+      </Row>
+
+      @if (vm.showEmail) {
+        <Row gap="8">
+          <Text data="Email" />
+          <Expanded>
+            <TextField text="@bind(vm.name, twoWay)" />
+          </Expanded>
+        </Row>
+      }
+
+      @for (final p in vm.people) {
+        <ListTile title="@p.name" subtitle="@p.email" />
+      }
+    </Column>
+  </Padding>
+</Scaffold>
+
+@code {
+  // Optional local helpers; emitted into the generated widget class.
+  String banner() => vm.count.value >= 10 ? 'Pro!' : '';
+}

@@ -1,0 +1,4 @@
+<x:Routes>
+  <x:Route path="/" page="HomePage" />
+  <x:Route path="/detail" page="DetailPage" />
+</x:Routes>

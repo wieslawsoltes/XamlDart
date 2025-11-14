@@ -1,0 +1,6 @@
+<x:If test="{bind path=isLoading}">
+  <CircularProgressIndicator />
+</x:If>
+<x:Else>
+  <ElevatedButton onPressed="{wire method=submit}" child="{val Text('Submit')}" />
+</x:Else>
