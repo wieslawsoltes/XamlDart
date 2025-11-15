@@ -1,0 +1,14 @@
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/TemperatureConverterPage" x:DataType="TemperatureConverterVM">
+  <Column>
+    <Text data="{bind path=celsiusLabel}" />
+    <Row>
+      <ElevatedButton onPressed="{wire method=decrementCelsius}" child="{val const Text('-1 °C')}" />
+      <ElevatedButton onPressed="{wire method=incrementCelsius}" child="{val const Text('+1 °C')}" />
+    </Row>
+    <Text data="{bind path=fahrenheitLabel}" />
+    <Row>
+      <ElevatedButton onPressed="{wire method=decrementFahrenheit}" child="{val const Text('-1 °F')}" />
+      <ElevatedButton onPressed="{wire method=incrementFahrenheit}" child="{val const Text('+1 °F')}" />
+    </Row>
+  </Column>
+</Page>

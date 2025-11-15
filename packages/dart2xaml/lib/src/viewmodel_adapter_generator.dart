@@ -1,6 +1,10 @@
 /// Generates strongly typed adapters for ViewModels.
 library;
 
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 import 'runtime_base.dart';
 import 'viewmodel_descriptor.dart';
 
@@ -20,6 +24,20 @@ class ViewModelAdapterGenerator {
     );
     buffer.writeln(
       '  ${descriptor.adapterClassName}(${descriptor.className} vm) : super(vm);',
+    );
+    buffer.writeln();
+    final dataType = descriptor.dataType ?? descriptor.className;
+    final signature = _computeSignature(descriptor);
+    buffer.writeln(
+      '  static const BindingAdapterHandshake<${descriptor.className}> bindingHandshake = BindingAdapterHandshake<${descriptor.className}>(',
+    );
+    buffer.writeln("    dataType: '$dataType',");
+    buffer.writeln("    signature: '$signature',");
+    buffer.writeln('  );');
+    buffer.writeln();
+    buffer.writeln('@override');
+    buffer.writeln(
+      'BindingAdapterHandshake<${descriptor.className}>? get runtimeHandshake => bindingHandshake;',
     );
     buffer.writeln();
 
@@ -97,5 +115,30 @@ class ViewModelAdapterGenerator {
       return expression;
     }
     return expression;
+  }
+
+  String _computeSignature(ViewModelDescriptor descriptor) {
+    final fragments = <String>[];
+    for (final listenable in descriptor.listenables) {
+      fragments.add('L:${listenable.path}:${listenable.valueType}');
+    }
+    for (final value in descriptor.values) {
+      fragments.add('V:${value.path}:${value.valueType}');
+    }
+    for (final command in descriptor.commands) {
+      fragments.add('C:${command.name}');
+    }
+    fragments.sort();
+    final buffer = StringBuffer()
+      ..write(descriptor.className)
+      ..write('|')
+      ..write(descriptor.adapterClassName);
+    for (final fragment in fragments) {
+      buffer
+        ..write('|')
+        ..write(fragment);
+    }
+    final data = utf8.encode(buffer.toString());
+    return sha1.convert(data).toString();
   }
 }

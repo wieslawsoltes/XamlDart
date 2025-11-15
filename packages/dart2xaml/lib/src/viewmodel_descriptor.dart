@@ -7,6 +7,7 @@ class ViewModelDescriptor {
   const ViewModelDescriptor({
     required this.className,
     required this.adapterClassName,
+    this.dataType,
     this.imports = const [],
     this.listenables = const [],
     this.values = const [],
@@ -16,6 +17,7 @@ class ViewModelDescriptor {
 
   final String className;
   final String adapterClassName;
+  final String? dataType;
   final List<String> imports;
   final List<ViewModelListenableDescriptor> listenables;
   final List<ViewModelValueDescriptor> values;

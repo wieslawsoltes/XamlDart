@@ -1,0 +1,18 @@
+name: xaml_runtime_loader
+version: 0.0.1
+publish_to: none
+description: Runtime XAML loader utilities for XamlDart.
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  collection: ^1.19.0
+  xml: ^6.5.0
+  dart2xaml:
+    path: ../dart2xaml
+  xaml_runtime:
+    path: ../xaml_runtime
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

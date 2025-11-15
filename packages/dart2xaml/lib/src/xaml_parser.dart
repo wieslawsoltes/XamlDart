@@ -125,6 +125,36 @@ class XamlParser {
           );
         case 'anim':
           return AnimationValue(argsString);
+        case 'Trigger':
+          final args = _parseArgs(argsString);
+          final bindingArg = args['binding'];
+          BindingExpression? binding;
+          if (bindingArg != null) {
+            final parsed = _parseValue(bindingArg);
+            if (parsed is BindingValue) {
+              binding = parsed.binding;
+            } else if (parsed is LiteralValue) {
+              binding = BindingExpression(path: parsed.text);
+            }
+          }
+          if (binding == null) {
+            throw ArgumentError('Trigger requires a binding argument.');
+          }
+          XamlValue? equalsValue;
+          final equalsArg = args['equals'];
+          if (equalsArg != null) {
+            equalsValue = _parseValue(equalsArg);
+          }
+          final negateFlag =
+              (args['negate'] ?? args['not'] ?? 'false').toLowerCase() ==
+                  'true';
+          return TriggerValue(
+            state: args['state'] ?? '',
+            binding: binding,
+            equals: equalsValue,
+            valueType: args['type'],
+            negate: negateFlag,
+          );
       }
     }
 
@@ -159,7 +189,7 @@ class XamlParser {
       return const <String, String>{};
     }
     final regExp = RegExp(
-      r'''(\w+)=((?:"[^"]*")|(?:'[^']*')|(?:[^\s]+))''',
+      r'''(\w+)=((?:"[^"]*")|(?:'[^']*')|(?:\{[^}]*\})|(?:[^\s]+))''',
     );
     final matches = regExp.allMatches(input);
     final result = <String, String>{};

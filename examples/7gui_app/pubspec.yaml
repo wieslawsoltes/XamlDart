@@ -8,6 +8,8 @@ dependencies:
     sdk: flutter
   xaml_runtime:
     path: ../../packages/xaml_runtime
+  xaml_runtime_loader:
+    path: ../../packages/xaml_runtime_loader
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -18,3 +20,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/registry/flutter_core.json
+    - assets/xaml/runtime_counter.xaml

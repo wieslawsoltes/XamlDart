@@ -26,6 +26,7 @@ class AnalyzedElement {
     required this.properties,
     required this.children,
     this.name,
+    this.visualState,
   });
 
   final ElementNode node;
@@ -33,6 +34,7 @@ class AnalyzedElement {
   final List<AnalyzedProperty> properties;
   final List<AnalyzedElement> children;
   final String? name;
+  final VisualStateManagerDescription? visualState;
 }
 
 class AnalyzedProperty {
@@ -49,6 +51,18 @@ class AnalyzedProperty {
 
 sealed class PropertyValueDescription {
   const PropertyValueDescription();
+}
+
+class VisualStatePropertyValue extends PropertyValueDescription {
+  const VisualStatePropertyValue({
+    required this.propertyName,
+    required this.propertyType,
+    this.fallback,
+  });
+
+  final String propertyName;
+  final String propertyType;
+  final PropertyValueDescription? fallback;
 }
 
 class LiteralPropertyValue extends PropertyValueDescription {
@@ -277,6 +291,28 @@ class BindingAnalyzer {
       );
     }
 
+    ElementNode? visualStatesNode;
+    ElementNode? triggersNode;
+    final childElements = <ElementNode>[];
+    for (final child in node.children.whereType<ElementNode>()) {
+      if (child.isDirective && child.name == 'VisualStates') {
+        visualStatesNode = child;
+        continue;
+      }
+      if (child.isDirective && child.name == 'Triggers') {
+        triggersNode = child;
+        continue;
+      }
+      childElements.add(child);
+    }
+
+    final visualState = _parseVisualStateManager(
+      widgetMetadata,
+      visualStatesNode,
+      triggersNode,
+      node.location,
+    );
+
     final properties = <AnalyzedProperty>[];
     String? elementName;
     for (final directive in node.directives) {
@@ -297,17 +333,46 @@ class BindingAnalyzer {
       }
       final analyzedValue =
           _describeValue(property.value, metadata, property, templateContext);
+      final stateProperty =
+          visualState?.propertyMetadata[property.name] ?? metadata;
+      final propertyValue = visualState != null &&
+              visualState.propertyMetadata.containsKey(property.name)
+          ? VisualStatePropertyValue(
+              propertyName: property.name,
+              propertyType: stateProperty.type,
+              fallback: analyzedValue,
+            )
+          : analyzedValue;
       properties.add(
         AnalyzedProperty(
           metadata: metadata,
-          value: analyzedValue,
+          value: propertyValue,
           location: property.location,
         ),
       );
     }
 
-    final children = node.children
-        .whereType<ElementNode>()
+    if (visualState != null) {
+      for (final entry in visualState.propertyMetadata.entries) {
+        final exists =
+            properties.any((prop) => prop.metadata.name == entry.key);
+        if (!exists) {
+          properties.add(
+            AnalyzedProperty(
+              metadata: entry.value,
+              value: VisualStatePropertyValue(
+                propertyName: entry.key,
+                propertyType: entry.value.type,
+                fallback: null,
+              ),
+              location: node.location,
+            ),
+          );
+        }
+      }
+    }
+
+    final children = childElements
         .map((child) => _analyzeElement(child, templateContext: templateContext))
         .toList();
 
@@ -317,6 +382,7 @@ class BindingAnalyzer {
       properties: properties,
       children: children,
       name: elementName,
+      visualState: visualState,
     );
   }
 
@@ -407,6 +473,288 @@ class BindingAnalyzer {
     return matchAlias(context.itemAlias, TemplateBindingKind.item) ??
         matchAlias(context.indexAlias, TemplateBindingKind.indexValue);
   }
+
+  VisualStateManagerDescription? _parseVisualStateManager(
+    WidgetMetadata widget,
+    ElementNode? visualStatesNode,
+    ElementNode? triggersNode,
+    XamlLocation location,
+  ) {
+    if (visualStatesNode == null) {
+      if (triggersNode != null) {
+        throw BindingAnalysisException(
+          'x:Triggers requires an accompanying x:VisualStates declaration.',
+          location: triggersNode.location,
+        );
+      }
+    } else if (!visualStatesNode.isDirective ||
+        visualStatesNode.name != 'VisualStates') {
+      throw BindingAnalysisException(
+        'Invalid x:VisualStates directive.',
+        location: visualStatesNode.location,
+      );
+    }
+    if (visualStatesNode == null) {
+      return null;
+    }
+
+    final states = <VisualStateDefinition>[];
+    final propertyMetadata = <String, PropertyMetadata>{};
+    for (final stateNode in visualStatesNode.children.whereType<ElementNode>()) {
+      if (!stateNode.isDirective || stateNode.name != 'VisualState') {
+        continue;
+      }
+      states.add(
+        _parseVisualStateDefinition(stateNode, widget, propertyMetadata),
+      );
+    }
+
+    if (states.isEmpty) {
+      throw BindingAnalysisException(
+        'x:VisualStates requires at least one x:VisualState child.',
+        location: visualStatesNode.location,
+      );
+    }
+
+    final triggers = _parseVisualStateTriggers(triggersNode);
+
+    final initialState = _literalAttribute(visualStatesNode, 'initial');
+    final defaultDuration =
+        _expressionAttribute(visualStatesNode, 'defaultDuration', 'Duration');
+    final defaultCurve =
+        _expressionAttribute(visualStatesNode, 'defaultCurve', 'Curve');
+    final stateBindingProp = _bindingAttribute(
+      visualStatesNode,
+      'state',
+      defaultType: 'ValueListenable<String?>',
+    );
+
+    return VisualStateManagerDescription(
+      states: states,
+      triggers: triggers,
+      initialState: initialState,
+      defaultDurationExpression: defaultDuration,
+      defaultCurveExpression: defaultCurve,
+      stateBinding: stateBindingProp,
+      propertyMetadata: propertyMetadata,
+    );
+  }
+
+  VisualStateDefinition _parseVisualStateDefinition(
+    ElementNode node,
+    WidgetMetadata widget,
+    Map<String, PropertyMetadata> propertyMetadata,
+  ) {
+    final name = _literalAttribute(node, 'name');
+    if (name == null || name.isEmpty) {
+      throw BindingAnalysisException(
+        'x:VisualState requires a name attribute.',
+        location: node.location,
+      );
+    }
+    final duration = _expressionAttribute(node, 'duration', 'Duration');
+    final curve = _expressionAttribute(node, 'curve', 'Curve');
+    final setters = <VisualStatePropertySetter>[];
+    for (final setterNode in node.children.whereType<ElementNode>()) {
+      if (!setterNode.isDirective || setterNode.name != 'Setter') {
+        continue;
+      }
+      final propertyName = _literalAttribute(setterNode, 'property');
+      if (propertyName == null || propertyName.isEmpty) {
+        throw BindingAnalysisException(
+          'x:Setter requires a property attribute.',
+          location: setterNode.location,
+        );
+      }
+      final metadata = widget.properties[propertyName];
+      if (metadata == null) {
+        throw BindingAnalysisException(
+          'Widget ${widget.tagName} has no property "$propertyName" to animate.',
+          location: setterNode.location,
+        );
+      }
+      final valueNode = setterNode.properties
+          .firstWhereOrNull((prop) => prop.name == 'value');
+      if (valueNode == null) {
+        throw BindingAnalysisException(
+          'x:Setter for $propertyName requires a value.',
+          location: setterNode.location,
+        );
+      }
+      final expression =
+          _expressionFromValue(valueNode.value, metadata.type, propertyName);
+      setters.add(
+        VisualStatePropertySetter(
+          propertyName: propertyName,
+          propertyType: metadata.type,
+          expression: expression,
+        ),
+      );
+      propertyMetadata[propertyName] = metadata;
+    }
+
+    if (setters.isEmpty) {
+      throw BindingAnalysisException(
+        'x:VisualState "$name" must declare at least one x:Setter.',
+        location: node.location,
+      );
+    }
+
+    return VisualStateDefinition(
+      name: name,
+      properties: setters,
+      durationExpression: duration,
+      curveExpression: curve,
+    );
+  }
+
+  List<VisualStateTriggerDescription> _parseVisualStateTriggers(
+    ElementNode? triggersNode,
+  ) {
+    if (triggersNode == null) {
+      return const [];
+    }
+    final triggers = <VisualStateTriggerDescription>[];
+    for (final triggerNode in triggersNode.children.whereType<ElementNode>()) {
+      if (!triggerNode.isDirective || triggerNode.name != 'Trigger') {
+        continue;
+      }
+      triggers.add(_parseVisualTrigger(triggerNode));
+    }
+    return triggers;
+  }
+
+  VisualStateTriggerDescription _parseVisualTrigger(ElementNode node) {
+    TriggerValue? triggerValue;
+    final conditionProp =
+        node.properties.firstWhereOrNull((prop) => prop.name == 'condition');
+    if (conditionProp != null && conditionProp.value is TriggerValue) {
+      triggerValue = conditionProp.value as TriggerValue;
+    }
+    final state = triggerValue?.state ?? _literalAttribute(node, 'state') ?? '';
+    if (state.isEmpty) {
+      throw BindingAnalysisException(
+        'x:Trigger requires a state name.',
+        location: node.location,
+      );
+    }
+    final binding =
+        triggerValue?.binding ?? _requireBinding(node, 'binding');
+    final equalsValue =
+        triggerValue?.equals ?? _findPropertyNode(node, 'equals')?.value;
+    final equalsExpression = equalsValue == null
+        ? null
+        : _expressionFromValue(equalsValue, 'Object?', 'equals');
+    final negateAttr = _boolAttribute(node, 'negate');
+
+    return VisualStateTriggerDescription(
+      stateName: state,
+      binding: binding,
+      valueType: triggerValue?.valueType ??
+          _literalAttribute(node, 'type') ??
+          'bool',
+      equalsExpression: equalsExpression,
+      negate: triggerValue?.negate ?? negateAttr ?? false,
+    );
+  }
+
+  BindingExpression _requireBinding(ElementNode node, String name) {
+    final prop = _findPropertyNode(node, name);
+    if (prop == null) {
+      throw BindingAnalysisException(
+        'x:Trigger requires a binding expression.',
+        location: node.location,
+      );
+    }
+    final value = prop.value;
+    if (value is BindingValue) {
+      return value.binding;
+    }
+    if (value is LiteralValue) {
+      return BindingExpression(path: value.text);
+    }
+    throw BindingAnalysisException(
+      'Property $name must be a binding expression.',
+      location: prop.location,
+    );
+  }
+
+  PropertyNode? _findPropertyNode(ElementNode node, String name) {
+    return node.properties.firstWhereOrNull((prop) => prop.name == name);
+  }
+
+  BindingAttributeDescription? _bindingAttribute(
+    ElementNode node,
+    String name, {
+    String defaultType = 'ValueListenable<dynamic>',
+  }) {
+    final prop = _findPropertyNode(node, name);
+    if (prop == null) {
+      return null;
+    }
+    final value = prop.value;
+    if (value is BindingValue) {
+      return BindingAttributeDescription(
+        binding: value.binding,
+        valueType: _literalAttribute(node, '${name}Type') ?? defaultType,
+      );
+    }
+    if (value is LiteralValue) {
+      return BindingAttributeDescription(
+        binding: BindingExpression(path: value.text),
+        valueType: _literalAttribute(node, '${name}Type') ?? defaultType,
+      );
+    }
+    throw BindingAnalysisException(
+      'Attribute $name must be a binding expression.',
+      location: prop.location,
+    );
+  }
+
+  String? _expressionAttribute(
+    ElementNode node,
+    String name,
+    String type,
+  ) {
+    final prop = _findPropertyNode(node, name);
+    if (prop == null) {
+      return null;
+    }
+    return _expressionFromValue(prop.value, type, name);
+  }
+
+  String _expressionFromValue(
+    XamlValue value,
+    String type,
+    String propertyName,
+  ) {
+    final result = coercer.coerce(
+      PropertyMetadata(
+        name: propertyName,
+        type: type,
+      ),
+      value,
+    );
+    return result.expression;
+  }
+
+  bool? _boolAttribute(ElementNode node, String name) {
+    final raw = _literalAttribute(node, name);
+    if (raw == null) {
+      return null;
+    }
+    final lower = raw.toLowerCase();
+    if (lower == 'true') {
+      return true;
+    }
+    if (lower == 'false') {
+      return false;
+    }
+    throw BindingAnalysisException(
+      'Invalid boolean literal "$raw" for $name.',
+      location: node.location,
+    );
+  }
 }
 
 class TemplateContext {
@@ -414,4 +762,76 @@ class TemplateContext {
 
   final String? itemAlias;
   final String? indexAlias;
+}
+
+class VisualStateManagerDescription {
+  const VisualStateManagerDescription({
+    required this.states,
+    required this.triggers,
+    required this.propertyMetadata,
+    this.initialState,
+    this.defaultDurationExpression,
+    this.defaultCurveExpression,
+    this.stateBinding,
+  });
+
+  final List<VisualStateDefinition> states;
+  final List<VisualStateTriggerDescription> triggers;
+  final Map<String, PropertyMetadata> propertyMetadata;
+  final String? initialState;
+  final String? defaultDurationExpression;
+  final String? defaultCurveExpression;
+  final BindingAttributeDescription? stateBinding;
+}
+
+class VisualStateDefinition {
+  const VisualStateDefinition({
+    required this.name,
+    required this.properties,
+    this.durationExpression,
+    this.curveExpression,
+  });
+
+  final String name;
+  final List<VisualStatePropertySetter> properties;
+  final String? durationExpression;
+  final String? curveExpression;
+}
+
+class VisualStatePropertySetter {
+  const VisualStatePropertySetter({
+    required this.propertyName,
+    required this.propertyType,
+    required this.expression,
+  });
+
+  final String propertyName;
+  final String propertyType;
+  final String expression;
+}
+
+class VisualStateTriggerDescription {
+  const VisualStateTriggerDescription({
+    required this.stateName,
+    required this.binding,
+    required this.valueType,
+    this.equalsExpression,
+    this.negate = false,
+  });
+
+  final String stateName;
+  final BindingExpression binding;
+  final String valueType;
+  final String? equalsExpression;
+  final bool negate;
+}
+
+class BindingAttributeDescription {
+  const BindingAttributeDescription({
+    required this.binding,
+    required this.valueType,
+  });
+
+  final BindingExpression binding;
+  final String valueType;
 }

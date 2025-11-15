@@ -36,6 +36,8 @@ void main() {
     final code = generator.generate(descriptor);
 
     expect(code, contains("class CounterVMAdapter extends ViewModelAdapter<CounterVM>"));
+    expect(code, contains('bindingHandshake'));
+    expect(code, contains('runtimeHandshake => bindingHandshake'));
     expect(code, contains("case 'count':"));
     expect(code, contains("case 'title':"));
     expect(code, contains("vm.name = value as String"));

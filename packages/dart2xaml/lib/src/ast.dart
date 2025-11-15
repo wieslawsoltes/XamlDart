@@ -154,6 +154,23 @@ class WireValue extends XamlValue {
   final List<String> arguments;
 }
 
+/// `{Trigger ...}` markup (visual state trigger descriptor).
+class TriggerValue extends XamlValue {
+  const TriggerValue({
+    required this.state,
+    required this.binding,
+    this.equals,
+    this.valueType,
+    this.negate = false,
+  });
+
+  final String state;
+  final BindingExpression binding;
+  final XamlValue? equals;
+  final String? valueType;
+  final bool negate;
+}
+
 /// `{anim ...}` placeholder.
 class AnimationValue extends XamlValue {
   const AnimationValue(this.timeline);

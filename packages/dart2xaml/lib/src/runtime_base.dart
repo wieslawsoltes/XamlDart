@@ -3,6 +3,16 @@ library;
 
 typedef VoidCallback = void Function();
 
+class BindingAdapterHandshake<TVm> {
+  const BindingAdapterHandshake({
+    required this.dataType,
+    required this.signature,
+  });
+
+  final String dataType;
+  final String signature;
+}
+
 abstract class Listenable {
   void addListener(VoidCallback listener);
   void removeListener(VoidCallback listener);
@@ -25,6 +35,8 @@ abstract class ViewModelAdapter<TVm> {
   const ViewModelAdapter(this.vm);
 
   final TVm vm;
+
+  BindingAdapterHandshake<TVm>? get runtimeHandshake => null;
 
   ValueListenable<T> listenable<T>(String path) {
     throw BindingRuntimeException('No listenable for "$path".');

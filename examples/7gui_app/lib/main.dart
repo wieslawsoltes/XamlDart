@@ -1,22 +1,122 @@
 import 'package:flutter/material.dart';
 import 'package:xaml_runtime/runtime.dart';
 
-import 'viewmodels/counter_vm.dart';
 import 'ui/counter.xaml.dart';
+import 'ui/temperature_converter.xaml.dart';
+import 'ui/timer.xaml.dart';
+import 'viewmodels/counter_vm.dart';
+import 'viewmodels/temperature_converter_vm.dart';
+import 'viewmodels/timer_vm.dart';
+import 'runtime/runtime_loader_demo.dart';
 
 void main() {
-  runApp(const CounterApp());
+  runApp(const SevenGuiApp());
 }
 
-class CounterApp extends StatefulWidget {
-  const CounterApp({super.key});
+class SevenGuiApp extends StatelessWidget {
+  const SevenGuiApp({super.key});
 
   @override
-  State<CounterApp> createState() => _CounterAppState();
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      home: DemoListPage(),
+    );
+  }
 }
 
-class _CounterAppState extends State<CounterApp> {
-  late final CounterVM vm = CounterVM();
+class DemoListPage extends StatelessWidget {
+  const DemoListPage({super.key});
+
+  static final List<_DemoEntry> demos = [
+    _DemoEntry(
+      title: 'Counter',
+      description: 'Increment/decrement a simple counter.',
+      pageBuilder: (_) => DemoHost<CounterVM>(
+        title: 'Counter',
+        createVm: CounterVM.new,
+        builder: buildCounter,
+      ),
+    ),
+    _DemoEntry(
+      title: 'Temperature Converter',
+      description: 'Adjust Celsius/Fahrenheit values in sync.',
+      pageBuilder: (_) => DemoHost<TemperatureConverterVM>(
+        title: 'Temperature Converter',
+        createVm: TemperatureConverterVM.new,
+        builder: buildTemperatureConverter,
+      ),
+    ),
+    _DemoEntry(
+      title: 'Timer',
+      description: 'Start/stop/reset a ticking timer.',
+      pageBuilder: (_) => DemoHost<TimerVM>(
+        title: 'Timer',
+        createVm: TimerVM.new,
+        builder: buildTimer,
+      ),
+    ),
+    _DemoEntry(
+      title: 'Runtime Counter (Loader)',
+      description: 'Loads Counter XAML at runtime and inspects bindings.',
+      pageBuilder: (_) => const RuntimeLoaderDemo(),
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('7GUIs Samples')),
+      body: ListView.separated(
+        itemCount: demos.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final demo = demos[index];
+          return ListTile(
+            title: Text(demo.title),
+            subtitle: Text(demo.description),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: demo.pageBuilder),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DemoEntry {
+  const _DemoEntry({
+    required this.title,
+    required this.description,
+    required this.pageBuilder,
+  });
+
+  final String title;
+  final String description;
+  final WidgetBuilder pageBuilder;
+}
+
+class DemoHost<TVm extends ChangeNotifier> extends StatefulWidget {
+  const DemoHost({
+    required this.title,
+    required this.createVm,
+    required this.builder,
+    super.key,
+  });
+
+  final String title;
+  final TVm Function() createVm;
+  final Widget Function(BuildContext context, TVm vm) builder;
+
+  @override
+  State<DemoHost<TVm>> createState() => _DemoHostState<TVm>();
+}
+
+class _DemoHostState<TVm extends ChangeNotifier> extends State<DemoHost<TVm>> {
+  late final TVm vm = widget.createVm();
 
   @override
   void dispose() {
@@ -26,15 +126,13 @@ class _CounterAppState extends State<CounterApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      home: BindingScope<CounterVM>(
-        vm: vm,
-        adapter: const BindingProviderAdapter<CounterVM>(),
-        child: Scaffold(
-          appBar: AppBar(title: const Text('7GUIs Counter')),
-          body: Builder(
-            builder: (innerContext) => buildCounter(innerContext, vm),
-          ),
+    return BindingScope<BindingProvider>(
+      vm: vm as BindingProvider,
+      adapter: BindingProviderAdapter<BindingProvider>(),
+      child: Scaffold(
+        appBar: AppBar(title: Text(widget.title)),
+        body: Builder(
+          builder: (innerContext) => widget.builder(innerContext, vm),
         ),
       ),
     );

@@ -86,6 +86,7 @@ class PropertyMetadata {
     this.isChildProperty = false,
     this.supportsBinding = true,
     this.supportsExpression = true,
+    this.positionalIndex,
   });
 
   final String name;
@@ -95,6 +96,7 @@ class PropertyMetadata {
   final bool isChildProperty;
   final bool supportsBinding;
   final bool supportsExpression;
+  final int? positionalIndex;
 
   Map<String, Object?> toJson() => <String, Object?>{
         'name': name,
@@ -104,6 +106,7 @@ class PropertyMetadata {
         'isChildProperty': isChildProperty,
         'supportsBinding': supportsBinding,
         'supportsExpression': supportsExpression,
+        'positionalIndex': positionalIndex,
       };
 
   static PropertyMetadata fromJson(Map<String, Object?> json) {
@@ -115,6 +118,7 @@ class PropertyMetadata {
       isChildProperty: json['isChildProperty'] as bool? ?? false,
       supportsBinding: json['supportsBinding'] as bool? ?? true,
       supportsExpression: json['supportsExpression'] as bool? ?? true,
+      positionalIndex: json['positionalIndex'] as int?,
     );
   }
 }

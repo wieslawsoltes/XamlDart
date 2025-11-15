@@ -65,7 +65,115 @@ class CounterVM with ChangeNotifier {
 
 * `{wire}` connects UI events to VM methods. The signature can be void or return a Future; async methods are awaited by generated code when necessary.
 * For enable/disable semantics, expose a `ValueListenable<bool>` (e.g., `canSave`) and bind to widget `enabled`/`onPressed` combos.
-* Routed command patterns are supported through a planned `Command` type exported by `xaml_runtime`.
+* Routed command patterns are implemented through the `Command` helpers in `xaml_runtime`. Wrap imperative actions in a `Command` so you can listen to its `canExecute` listable and request a `VoidCallback` when it is valid.
+  ```dart
+  final save = Command(
+    () => repo.save(form.value),
+    canExecute: form.isValidListenable,
+  );
+
+  CommandBuilder(
+    command: save,
+    builder: (context, enabled, invoke) {
+      return ElevatedButton(
+        onPressed: invoke,
+        child: const Text('Save'),
+      );
+    },
+  );
+  ```
+  Commands can also be resolved through the binding helpers (`xamlCommand(context, vm, 'save')`) when generated code needs to look them up.
+
+## Routed Events
+
+* Use the `RoutedEvent` wrappers when child widgets need to bubble notifications up the tree without threading callbacks through every level.
+* Raise an event from anywhere in the subtree via `raiseRoutedEvent(context, 'ItemTapped', payload: itemId);`.
+* Listen for routed events higher in the tree with `RoutedEventListener`, optionally filtering by name:
+  ```dart
+  RoutedEventListener(
+    eventName: 'ItemTapped',
+    onEvent: (evt) {
+      final id = evt.payload as int;
+      vm.onItemTapped(id);
+      return true; // mark handled to stop bubbling
+    },
+    child: child,
+  );
+  ```
+
+## Triggers & Visual States
+
+* Wrap widgets that need style/state transitions in `VisualStateBuilder`. Provide a list of `VisualState`s composed of `VisualStateProperty` entries that describe the property name, target value, and (optionally) a tween factory for custom easing.
+* Feed a `ValueListenable<String?>` via `stateListenable` when you already track explicit state names (e.g., `vm.visualState`). Otherwise, supply one or more `VisualStateTrigger`s that flip states based on boolean/data listenables.
+* Example hover highlight that animates both background color and scale:
+  ```dart
+  final isHovered = ValueNotifier<bool>(false);
+
+  VisualStateBuilder(
+    states: const [
+      VisualState(
+        name: 'normal',
+        properties: [
+          VisualStateProperty(name: 'background', value: Color(0xFF1976D2)),
+          VisualStateProperty(name: 'scale', value: 1.0),
+        ],
+      ),
+      VisualState(
+        name: 'hovered',
+        properties: [
+          VisualStateProperty(name: 'background', value: Color(0xFF0D47A1)),
+          VisualStateProperty(
+            name: 'scale',
+            value: 1.05,
+            tweenFactory: (begin, end) => Tween<double>(begin: begin as double, end: end as double)
+                .chain(CurveTween(curve: Curves.easeOut)),
+          ),
+        ],
+        duration: Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+      ),
+    ],
+    triggers: [
+      VisualStateTrigger<bool>(
+        stateName: 'hovered',
+        listenable: isHovered,
+      ),
+    ],
+    builder: (context, values) {
+      final color = values.get<Color>('background') ?? Colors.transparent;
+      final scale = values.get<double>('scale') ?? 1.0;
+      return MouseRegion(
+        onEnter: (_) => isHovered.value = true,
+        onExit: (_) => isHovered.value = false,
+        child: Transform.scale(
+          scale: scale,
+          child: Container(
+            color: color,
+            child: const Text('Hover me'),
+          ),
+        ),
+      );
+    },
+  );
+  ```
+* `VisualStateBuilder` animates between property sets with a shared `AnimationController`, so binding analysis can translate XAML property/data triggers into these runtime structures without bespoke widget code.
+* When authoring XAML, declare visual states inline with `<x:VisualStates>` / `<x:VisualState>` blocks and connect them to `{Trigger ...}` descriptors:
+  ```xaml
+  <Text data="{bind path=count}">
+    <x:VisualStates initial="normal">
+      <x:VisualState name="normal">
+        <x:Setter property="style" value="{val TextStyle(color: Colors.black)}" />
+      </x:VisualState>
+      <x:VisualState name="positive">
+        <x:Setter property="style" value="{val TextStyle(color: Colors.green)}" />
+      </x:VisualState>
+    </x:VisualStates>
+    <x:Triggers>
+      <x:Trigger condition="{Trigger state=positive binding={bind path=hasCountTrigger}}" />
+    </x:Triggers>
+  </Text>
+  ```
+  The analyzer wraps the widget in a `VisualStateBuilder` and generates `VisualStateTrigger<bool>` wiring that listens to the supplied ValueListenable.
 
 ## Resources & Styles
 

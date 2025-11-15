@@ -1,0 +1,10 @@
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/TimerPage" x:DataType="TimerVM">
+  <Column>
+    <Text data="{bind path=elapsedLabel}" />
+    <Row>
+      <ElevatedButton onPressed="{wire method=start}" child="{val const Text('Start')}" />
+      <ElevatedButton onPressed="{wire method=stop}" child="{val const Text('Stop')}" />
+      <ElevatedButton onPressed="{wire method=reset}" child="{val const Text('Reset')}" />
+    </Row>
+  </Column>
+</Page>

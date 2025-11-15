@@ -534,6 +534,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  xaml_runtime_loader:
+    dependency: "direct main"
+    description:
+      path: "../../packages/xaml_runtime_loader"
+      relative: true
+    source: path
+    version: "0.0.1"
   xml:
     dependency: transitive
     description:

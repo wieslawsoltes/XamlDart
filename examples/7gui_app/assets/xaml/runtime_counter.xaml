@@ -1,0 +1,19 @@
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterRuntime" x:DataType="CounterVM">
+  <Column>
+    <Text data="{bind path=count}" style="{res key=CounterTextStyle}" />
+    <Row>
+      <ElevatedButton onPressed="{wire method=increment}">
+        <Text data="+" />
+      </ElevatedButton>
+      <ElevatedButton onPressed="{wire method=decrement}">
+        <Text data="-" />
+      </ElevatedButton>
+    </Row>
+    <x:If test="{bind path=hasCount}">
+      <Text data="Count is positive" />
+    </x:If>
+    <x:For items="{bind path=history}">
+      <Text data="{bind path=item}" />
+    </x:For>
+  </Column>
+</Page>

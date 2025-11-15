@@ -10,6 +10,11 @@
 - `BindingScope` + adapters (`BindingProviderAdapter`) for ChangeNotifier/ValueListenable VMs.
 - `ResourceScope` / `ResourceDictionary` powering `{StaticResource}` (DynamicResource placeholder via ChangeNotifier).
 - Control-flow & templating helpers: `XamlIf`, `XamlFor`, `XamlItemsControl`, `XamlDataTemplate` with optional caching.
+- Command helpers with `Command`/`CommandBuilder` glue together execute callbacks and `ValueListenable<bool>` enablement.
+- Routed-event utilities built on `Notification` (`RoutedEvent`, `RoutedEventListener`, `raiseRoutedEvent`) for light-weight bubbling semantics.
+- Visual-state utilities (`VisualStateBuilder`, `VisualState`, `VisualStateTrigger`, `VisualStateProperty`) drive trigger-based style deltas with tween factories + AnimationController orchestration.
+- Analyzer/emitter understand `<x:VisualStates>` trees and `{Trigger ...}` markup so declarative triggers compile into the runtime visual-state system without manual glue.
+- Runtime loader components (`RuntimeXamlParser`, `RuntimeXamlLoader`, adapter registry) enable asset/String loading with handshake validation and caching (see `docs/runtime-loader.md`).
 - Binding helpers `xamlBind`, `xamlResource`, and template locals (`item`, `index`, aliasing supported).
 
 ## Binding System Overview
@@ -25,6 +30,7 @@
 
 ## Sample (`examples/7gui_app`)
 - Flutter app using generated widgets and runtime wrappers.
+- Includes Counter, Temperature Converter, and Timer 7GUIs tasks selectable from the demo list.
 - Demonstrates bindings, commands, `x:If`, `x:For`, resource scopes, and build_runner integration.
 
 ## Usage Examples

@@ -46,6 +46,7 @@ class _XamlBuilder implements Builder {
 
     final imports = <String>{
       'package:xaml_runtime/runtime.dart',
+      'package:flutter/foundation.dart',
       ..._collectImports(analyzed),
     };
 

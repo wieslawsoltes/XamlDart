@@ -21,16 +21,20 @@
    3.1 [x] Implement a lightweight runtime with `BindingContext`, `InheritedVm`, and `BindingAdapter` interfaces for ValueListenable/ChangeNotifier/Riverpod/Signals.
    3.2 [x] Provide resource dictionaries with `{StaticResource}` + `{DynamicResource}`, ThemeExtension integration, and change notifications via InheritedWidget.
    3.3 [x] Add runtime helpers for `x:If`, `x:For`, `DataTemplate`, `ItemsControl`, and builder caching (hoisting const widgets, memoizing template closures). (Subtasks: directive support in analyzer, runtime closures, sample update)
-   3.4 [ ] Support commands (execute + canExecute listenables) and event routing wrappers (`Notification`-based) for Flutter-friendly routed events semantics.
-   3.5 [ ] Deliver trigger/visual-state helpers that translate property/data triggers into animated style deltas backed by AnimationController/Tween factories.
-   3.6 [ ] Document runtime integration points (how generated widgets import/use `xaml_runtime`) and ship reference docs under `docs/runtime.md`.
+   3.4 [x] Support commands (execute + canExecute listenables) and event routing wrappers (`Notification`-based) for Flutter-friendly routed events semantics.
+   3.5 [x] Deliver trigger/visual-state helpers that translate property/data triggers into animated style deltas backed by AnimationController/Tween factories.
+   3.6 [x] Document runtime integration points (how generated widgets import/use `xaml_runtime`) and ship reference docs under `docs/runtime.md`.
 
 4. [ ] **Phase 4 – Runtime XAML Loader (`packages/xaml_runtime_loader`)**
-   4.1 [ ] Build a runtime parser using `package:xml` that reuses the registry metadata and value converters from `dart2xaml`.
-   4.2 [ ] Implement a secure binding adapter handshake (generated per ViewModel) so runtime loading can bind without reflection yet remain type-safe.
-   4.3 [ ] Allow loading from assets/network/strings with caching, diagnostics, and fallback to compile-time widgets when available.
-   4.4 [ ] Expose a `RuntimeXamlWidget` that hosts dynamically loaded trees and integrates with hot reload by refreshing when source assets change.
-   4.5 [ ] Provide sample code demonstrating runtime loading + bindings (based on the concept-text prototype) and document best-practice guardrails.
+   4.1 [x] Build a runtime parser using `package:xml` that reuses the registry metadata and value converters from `dart2xaml`.
+   4.2 [x] Implement a secure binding adapter handshake (generated per ViewModel) so runtime loading can bind without reflection yet remain type-safe.
+   4.3 [x] Allow loading from assets/network/strings with caching, diagnostics, and fallback to compile-time widgets when available.
+4.4 [x] Expose a `RuntimeXamlWidget` that hosts dynamically loaded trees and integrates with hot reload by refreshing when source assets change.
+4.5 [x] Provide sample code demonstrating runtime loading + bindings (based on the concept-text prototype) and document best-practice guardrails.
+4.6 [x] Harden the runtime loader to handle the full XAML surface (visual states, triggers, resources, templated children, directives) and share as much codegen/runtime infrastructure as possible with the compile-time pipeline so parity features stay in sync.
+4.7 [ ] Teach the runtime parser/factory to respect child/list slot metadata (named children, multiple lists, property elements) and cover it with regression tests so builders map widgets to the same properties as compile-time output.
+4.8 [x] Bring runtime binding parity by handling `{wire}`, `{res}`, commands, and template locals through a generic `RuntimeWidgetFactory<TVm>` so event handlers, resources, and multi-VM projects behave identically to compile-time.
+4.9 [x] Reintroduce shared widget-host entries (e.g., `FxPage`) into the canonical registry, implement the promised `RuntimeXamlWidget`, and expand the runtime demo to exercise Page roots, events, and resources to prove parity.
 
 5. [ ] **Phase 5 – Tooling & Developer Experience**
    5.1 [ ] Publish VS Code/IntelliJ extensions leveraging the registry schema for completion, hover tooltips, go-to definition (XAML ↔ generated Dart), and linting.

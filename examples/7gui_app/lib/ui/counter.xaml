@@ -1,6 +1,18 @@
 <Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterPage" x:DataType="CounterVM">
   <Column>
-    <Text data="{bind path=count}" />
+    <Text data="{bind path=count}">
+      <x:VisualStates initial="normal">
+        <x:VisualState name="normal">
+          <x:Setter property="style" value="{val TextStyle(color: Colors.black)}" />
+        </x:VisualState>
+        <x:VisualState name="positive">
+          <x:Setter property="style" value="{val TextStyle(color: Colors.green)}" />
+        </x:VisualState>
+      </x:VisualStates>
+      <x:Triggers>
+        <x:Trigger condition="{Trigger state=positive binding={bind path=hasCountTrigger}}" />
+      </x:Triggers>
+    </Text>
     <Row>
       <ElevatedButton onPressed="{wire method=increment}" child="{val const Text('+')}" />
       <ElevatedButton onPressed="{wire method=decrement}" child="{val const Text('-')}" />
