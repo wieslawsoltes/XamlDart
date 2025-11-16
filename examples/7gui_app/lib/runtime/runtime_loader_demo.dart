@@ -116,19 +116,19 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
                 'Runtime loader preview',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'The section below is rendered directly from '
-                'assets/xaml/runtime_counter.xaml. Edit the file and tap '
-                '“Reload XAML” to see the changes immediately in the running app.',
-              ),
-              const SizedBox(height: 16),
-              Text('Asset: assets/xaml/runtime_counter.xaml'),
-              Text('Root tag: ${root.metadata.tagName}'),
-              Text('Child widgets: ${root.children.length}'),
-              Text(
-                'Adapter signature: ${data.adapter.runtimeHandshake?.signature ?? 'unknown'}',
-              ),
+              //const SizedBox(height: 8),
+              //const Text(
+              //  'The section below is rendered directly from '
+              //  'assets/xaml/runtime_counter.xaml. Edit the file and tap '
+              //  '“Reload XAML” to see the changes immediately in the running app.',
+              //),
+              //const SizedBox(height: 16),
+              //Text('Asset: assets/xaml/runtime_counter.xaml'),
+              //Text('Root tag: ${root.metadata.tagName}'),
+              //Text('Child widgets: ${root.children.length}'),
+              //Text(
+              //  'Adapter signature: ${data.adapter.runtimeHandshake?.signature ?? 'unknown'}',
+              //),
               const SizedBox(height: 16),
               Card(
                 child: Padding(

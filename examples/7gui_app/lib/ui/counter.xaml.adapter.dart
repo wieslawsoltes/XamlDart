@@ -11,7 +11,7 @@ class CounterVMBindingAdapter extends BindingAdapter<CounterVM> {
 
   static const BindingAdapterHandshake<CounterVM> bindingHandshake = BindingAdapterHandshake<CounterVM>(
     dataType: 'CounterVM',
-    signature: '1044760754ffe0e9a91e925833c43bf170a3308a',
+    signature: '0c0b9535290ebab61feca9c8151e87038f775d67',
   );
 
 @override
@@ -30,6 +30,7 @@ T? getValue<T>(CounterVM vm, String path) {
   switch (path) {
     case 'countLabel': return vm.countLabel as T?;
     case 'hasCount': return vm.hasCount as T?;
+    case 'hasHistory': return vm.hasHistory as T?;
     case 'history': return vm.history as T?;
     default: return super.getValue<T>(vm, path);
   }
@@ -52,6 +53,17 @@ Command? command(CounterVM vm, String name) {
     case 'decrement': return Command.parameterized((parameter) {
       final args = _commandArgs(parameter);
       final result = Function.apply(vm.decrement, args);
+      if (result is Future<void>) {
+        return result;
+      }
+      if (result is Future) {
+        return result.then((_) {});
+      }
+      return null;
+    });
+    case 'reset': return Command.parameterized((parameter) {
+      final args = _commandArgs(parameter);
+      final result = Function.apply(vm.reset, args);
       if (result is Future<void>) {
         return result;
       }

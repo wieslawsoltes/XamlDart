@@ -1,4 +1,4 @@
-<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterPage" x:DataType="package:seven_gui_app/viewmodels/counter_vm.dart#CounterVM">
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterPage" x:DataType="package:seven_gui_app/viewmodels/counter_vm.dart#CounterVM" x:AdapterSignature="0c0b9535290ebab61feca9c8151e87038f775d67">
   <Column>
     <Text data="{bind path=countLabel}">
       <x:VisualStates initial="normal">
@@ -17,11 +17,18 @@
       <ElevatedButton onPressed="{wire method=increment}" child="{val const Text('+')}" />
       <ElevatedButton onPressed="{wire method=decrement}" child="{val const Text('-')}" />
     </Row>
+    <TextButton onPressed="{wire method=reset}">
+      <Text data="Reset history" />
+    </TextButton>
     <x:If test="{bind path=hasCount}">
       <Text data="Count is positive" />
     </x:If>
-    <x:For items="{bind path=history}">
-      <Text data="{bind path=item}" />
-    </x:For>
+    <x:If test="{bind path=hasHistory}">
+      <Column>
+        <x:For items="{bind path=history}">
+          <Text data="{bind path=item}" />
+        </x:For>
+      </Column>
+    </x:If>
   </Column>
 </Page>
