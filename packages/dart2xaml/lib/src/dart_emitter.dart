@@ -1,6 +1,8 @@
 /// Emits Dart code from analyzed XAML elements.
 library;
 
+import 'dart:collection';
+
 import 'ast.dart';
 import 'binding_analyzer.dart';
 import 'registry.dart';
@@ -112,6 +114,25 @@ class DartEmitter {
       );
       return;
     }
+    final elementName = element.name?.trim();
+    final registerElement = elementName != null && elementName.isNotEmpty;
+    final attachedGroups = element.attachedProperties.isEmpty
+        ? const <_AttachedPropertyWrapperGroup>[]
+        : _groupAttachedProperties(element.attachedProperties);
+    for (final group in attachedGroups) {
+      _emitAttachedWrapperStart(
+        group,
+        writer,
+        templateContext,
+        visualStateContext,
+      );
+    }
+    if (registerElement) {
+      writer.writeln('XamlNamedElement(');
+      writer.indent();
+      writer.writeln("name: '$elementName',");
+      writer.write('child: ');
+    }
     final isConstElement = _canBeConst(element);
     final buffer = StringBuffer();
     if (isConstElement) {
@@ -134,8 +155,7 @@ class DartEmitter {
       (a, b) =>
           a.metadata.positionalIndex!.compareTo(b.metadata.positionalIndex!),
     );
-    final pendingCallbackInjections =
-        _collectTwoWayBindingInjections(element);
+    final pendingCallbackInjections = _collectTwoWayBindingInjections(element);
 
     for (final prop in positionalProps) {
       _emitValue(
@@ -147,9 +167,11 @@ class DartEmitter {
       writer.writeln(',');
     }
 
-    if (element.name != null &&
+    final normalizedName = elementName;
+    if (normalizedName != null &&
+        normalizedName.isNotEmpty &&
         !element.properties.any((prop) => prop.metadata.name == 'key')) {
-      writer.write("key: ValueKey('${element.name}'),");
+      writer.write("key: ValueKey('$normalizedName'),");
       writer.writeln();
     }
 
@@ -222,6 +244,16 @@ class DartEmitter {
 
     writer.outdent();
     writer.write(')');
+    if (registerElement) {
+      writer.writeln(',');
+      writer.outdent();
+      writer.write(')');
+    }
+    for (final group in attachedGroups.reversed) {
+      writer.writeln(',');
+      writer.outdent();
+      writer.write(')');
+    }
   }
 
   void _emitResourceScope(
@@ -261,6 +293,65 @@ class DartEmitter {
     writer.writeln(',');
     writer.outdent();
     writer.write(')');
+  }
+
+  List<_AttachedPropertyWrapperGroup> _groupAttachedProperties(
+    List<AttachedPropertyAssignment> assignments,
+  ) {
+    final map = LinkedHashMap<String, _AttachedPropertyWrapperGroup>();
+    final groups = <_AttachedPropertyWrapperGroup>[];
+    for (final assignment in assignments) {
+      final wrapperClass = assignment.metadata.attachedWrapperClass;
+      if (wrapperClass == null || wrapperClass.isEmpty) {
+        throw StateError(
+          'Attached property ${assignment.owner.tagName}.${assignment.metadata.name} is missing a wrapper class.',
+        );
+      }
+      final childParameter =
+          assignment.metadata.attachedChildParameter ?? 'child';
+      final key =
+          '${assignment.ownerNamespaceUri}::${assignment.owner.tagName}::$wrapperClass';
+      final existing = map[key];
+      if (existing != null) {
+        if (existing.childParameter != childParameter) {
+          throw StateError(
+            'Attached property ${assignment.owner.tagName}.${assignment.metadata.name} uses conflicting child parameters.',
+          );
+        }
+        existing.assignments.add(assignment);
+        continue;
+      }
+      final group = _AttachedPropertyWrapperGroup(
+        wrapperClass: wrapperClass,
+        childParameter: childParameter,
+      )..assignments.add(assignment);
+      map[key] = group;
+      groups.add(group);
+    }
+    return groups;
+  }
+
+  void _emitAttachedWrapperStart(
+    _AttachedPropertyWrapperGroup group,
+    _CodeWriter writer,
+    TemplateEmissionContext? templateContext,
+    VisualStateEmissionContext? visualStateContext,
+  ) {
+    writer.writeln('${group.wrapperClass}(');
+    writer.indent();
+    for (final assignment in group.assignments) {
+      final parameter =
+          assignment.metadata.attachedValueParameter ?? assignment.metadata.name;
+      writer.write('$parameter: ');
+      _emitValue(
+        assignment.value,
+        writer,
+        templateContext,
+        visualStateContext,
+      );
+      writer.writeln(',');
+    }
+    writer.write('${group.childParameter}: ');
   }
 
   void _emitValue(
@@ -687,8 +778,7 @@ class BindingCodeGenerator {
 
   String wireExpression(WirePropertyValue value) {
     final parameter = _wireParameter(value.arguments);
-    final command =
-        "xamlCommand(context, vm, ${_quote(value.methodName)})";
+    final command = "xamlCommand(context, vm, ${_quote(value.methodName)})";
     if (parameter == null) {
       return '$command.asCallback()';
     }
@@ -830,4 +920,15 @@ class _TwoWayBindingInjection {
   final PropertyMetadata callbackProperty;
   final String parameterType;
   final AnalyzedProperty? existingProperty;
+}
+
+class _AttachedPropertyWrapperGroup {
+  _AttachedPropertyWrapperGroup({
+    required this.wrapperClass,
+    required this.childParameter,
+  });
+
+  final String wrapperClass;
+  final String childParameter;
+  final List<AttachedPropertyAssignment> assignments = [];
 }

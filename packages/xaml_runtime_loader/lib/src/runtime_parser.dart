@@ -4,6 +4,9 @@ import 'package:collection/collection.dart';
 import 'package:dart2xaml/dart2xaml.dart';
 import 'package:flutter/material.dart';
 import 'package:xml/xml.dart';
+import 'package:xml/xml_events.dart';
+
+import 'location_formatter.dart';
 
 /// Parses XAML text at runtime using the shared widget registry metadata.
 class RuntimeXamlParser {
@@ -12,27 +15,108 @@ class RuntimeXamlParser {
 
   final WidgetRegistry registry;
   final PropertyValueCoercer coercer;
+  _RuntimeLocationIndex? _locationIndex;
 
   RuntimeXamlDocument parse(String source, {Uri? uri}) {
     final document = XmlDocument.parse(source);
-    final root = _convertElement(document.rootElement, uri);
-    return RuntimeXamlDocument(root: root);
+    final locations = _RuntimeLocationIndex(
+      source: source,
+      document: document,
+      uri: uri,
+    );
+    final previous = _locationIndex;
+    _locationIndex = locations;
+    try {
+      final root = _convertElement(document.rootElement, uri);
+      final metadata = _extractDocumentMetadata(root);
+      return RuntimeXamlDocument(
+        root: root,
+        className: metadata.className,
+        dataType: metadata.dataType,
+        adapterSignature: metadata.adapterSignature,
+      );
+    } finally {
+      _locationIndex = previous;
+    }
+  }
+
+  XamlLocation _elementLocation(XmlElement element) {
+    return _locationIndex?.elementLocation(element) ?? XamlLocation.unknown;
+  }
+
+  XamlLocation _attributeLocation(XmlAttribute attribute) {
+    return _locationIndex?.attributeLocation(attribute) ?? XamlLocation.unknown;
+  }
+
+  Never _fail(String message, [XamlLocation? location]) {
+    throw ArgumentError('$message${describeXamlLocation(location)}');
+  }
+
+  _RuntimeDocumentMetadata _extractDocumentMetadata(
+    RuntimeXamlElement root,
+  ) {
+    String? className;
+    String? dataType;
+    String? adapterSignature;
+    for (final directive in root.directives) {
+      switch (directive.name) {
+        case 'Class':
+          className = _normalizeDirectiveValue(directive.value);
+          break;
+        case 'DataType':
+          dataType = _normalizeDataTypeDirective(directive.value);
+          break;
+        case 'AdapterSignature':
+          adapterSignature = _normalizeDirectiveValue(directive.value);
+          break;
+      }
+    }
+    return _RuntimeDocumentMetadata(
+      className: className,
+      dataType: dataType,
+      adapterSignature: adapterSignature,
+    );
+  }
+
+  String? _normalizeDirectiveValue(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  String? _normalizeDataTypeDirective(String raw) {
+    final normalized = _normalizeDirectiveValue(raw);
+    if (normalized == null) {
+      return null;
+    }
+    final hashIndex = normalized.lastIndexOf('#');
+    if (hashIndex != -1 && hashIndex < normalized.length - 1) {
+      return normalized.substring(hashIndex + 1).trim();
+    }
+    return normalized;
   }
 
   RuntimeXamlElement _convertElement(XmlElement element, Uri? uri) {
     final namespace = element.name.namespaceUri ?? element.name.prefix ?? '';
     if (element.name.prefix == 'x') {
-      throw ArgumentError(
+      _fail(
         'Directive elements such as <${element.name.local}> cannot be used as roots.',
+        _elementLocation(element),
       );
     }
     final widgetMetadata = registry.lookup(namespace, element.name.local);
     if (widgetMetadata == null) {
       final qualifiedName =
           namespace.isEmpty ? element.name.local : '$namespace:${element.name.local}';
-      throw ArgumentError('Unknown widget "$qualifiedName".');
+      _fail(
+        'Unknown widget "$qualifiedName".',
+        _elementLocation(element),
+      );
     }
 
+    final elementLocation = _elementLocation(element);
     final properties = <RuntimeXamlProperty>[];
     final attachedProperties = <RuntimeAttachedProperty>[];
     final assignedAttached = <String>{};
@@ -45,9 +129,14 @@ class RuntimeXamlParser {
       }
       final prefix = attribute.name.prefix ?? '';
       final name = attribute.name.local;
+      final attributeLocation = _attributeLocation(attribute);
       if (prefix == 'x') {
         directives.add(
-          RuntimeXamlDirective(name: name, value: attribute.value.trim()),
+          RuntimeXamlDirective(
+            name: name,
+            value: attribute.value.trim(),
+            location: attributeLocation,
+          ),
         );
         continue;
       }
@@ -73,12 +162,23 @@ class RuntimeXamlParser {
       }
       final metadata = widgetMetadata.properties[name];
       if (metadata == null) {
-        throw ArgumentError(
+        _fail(
           'Widget ${widgetMetadata.tagName} has no property "$name".',
+          attributeLocation,
         );
       }
-      final value = _describeValue(attribute.value.trim(), metadata);
-      properties.add(RuntimeXamlProperty(metadata: metadata, value: value));
+      final value = _describeValue(
+        attribute.value.trim(),
+        metadata,
+        location: attributeLocation,
+      );
+      properties.add(
+        RuntimeXamlProperty(
+          metadata: metadata,
+          value: value,
+          location: attributeLocation,
+        ),
+      );
     }
 
     final resources = <RuntimeResourceEntry>[];
@@ -121,6 +221,39 @@ class RuntimeXamlParser {
           attachedProperties.add(attached);
           continue;
         }
+        final metadata = widgetMetadata.properties[propertyElement.propertyName];
+        if (metadata == null) {
+          _fail(
+            'Widget ${widgetMetadata.tagName} has no property "${propertyElement.propertyName}".',
+            _elementLocation(child),
+          );
+        }
+        final propertyElementLocation = _elementLocation(child);
+        final templateKind = _templateKindForType(metadata.type);
+        if (templateKind != null) {
+          final templateChild =
+              child.children.whereType<XmlElement>().firstOrNull;
+          if (templateChild == null) {
+            _fail(
+              'Template property ${widgetMetadata.tagName}.${metadata.name} requires a child element.',
+              propertyElementLocation,
+            );
+          }
+          final templateValue = RuntimeTemplateValue(
+            template: _convertElement(templateChild, uri),
+            itemAlias: _literalAttribute(child, 'as'),
+            indexAlias: _literalAttribute(child, 'index'),
+            kind: templateKind,
+          );
+          properties.add(
+            RuntimeXamlProperty(
+              metadata: metadata,
+              value: templateValue,
+              location: propertyElementLocation,
+            ),
+          );
+          continue;
+        }
         final propertyChildren = child.children.whereType<XmlElement>();
         for (final propertyChild in propertyChildren) {
           children.add(
@@ -151,8 +284,9 @@ class RuntimeXamlParser {
         stateBinding: visualStateManager.stateBinding,
       );
     } else if (triggersNode != null) {
-      throw ArgumentError(
+      _fail(
         'x:Triggers requires an accompanying x:VisualStates declaration.',
+        _elementLocation(triggersNode),
       );
     }
 
@@ -166,6 +300,7 @@ class RuntimeXamlParser {
       children: children,
       resources: resources,
       visualState: visualStateManager,
+      location: elementLocation,
     );
   }
 
@@ -175,6 +310,7 @@ class RuntimeXamlParser {
     Uri? uri,
   ) {
     final name = element.name.local;
+    final location = _elementLocation(element);
     final properties = <String, String>{};
     for (final attribute in element.attributes) {
       if (attribute.name.prefix == 'xmlns' || attribute.name.local == 'xmlns') {
@@ -196,6 +332,7 @@ class RuntimeXamlParser {
       properties: properties,
       directiveChildren: directiveChildren,
       elementChildren: elementChildren,
+      location: location,
     );
   }
 
@@ -206,17 +343,27 @@ class RuntimeXamlParser {
     final entries = <RuntimeResourceEntry>[];
     for (final child in element.children.whereType<XmlElement>()) {
       if (child.name.prefix != 'x' || child.name.local != 'Resource') {
-        throw ArgumentError(
+        _fail(
           'x:Resources only supports <x:Resource> entries.',
+          _elementLocation(child),
         );
       }
-      final key = child.getAttribute('key') ?? child.getAttribute('x:Key');
-      if (key == null || key.trim().isEmpty) {
-        throw ArgumentError('x:Resource entries require a key.');
+      final keyAttribute =
+          _attributeByQualifiedNames(child, const ['key', 'x:Key']);
+      final rawKey = keyAttribute?.value;
+      var normalizedKey = rawKey?.trim();
+      final keyLocation = keyAttribute == null
+          ? _elementLocation(child)
+          : _attributeLocation(keyAttribute);
+      if (normalizedKey == null || normalizedKey.isEmpty) {
+        _fail('x:Resource entries require a key.', keyLocation);
       }
       final mode = child.getAttribute('mode');
       final isDynamic = mode != null && mode.trim().toLowerCase() == 'dynamic';
-      final valueAttribute = child.getAttribute('value');
+      final valueAttributeNode =
+          _attributeByQualifiedNames(child, const ['value']);
+      final valueAttribute = valueAttributeNode?.value;
+      final entryLocation = _elementLocation(child);
       RuntimePropertyValue? value;
       RuntimeXamlElement? elementValue;
       if (valueAttribute != null && valueAttribute.trim().isNotEmpty) {
@@ -227,6 +374,9 @@ class RuntimeXamlParser {
             type: 'Object?',
             supportsBinding: true,
           ),
+          location: valueAttributeNode == null
+              ? entryLocation
+              : _attributeLocation(valueAttributeNode),
         );
       } else {
         final elementChild = child.children.whereType<XmlElement>().firstOrNull;
@@ -235,14 +385,19 @@ class RuntimeXamlParser {
         }
       }
       if (value == null && elementValue == null) {
-        throw ArgumentError('x:Resource "${key.trim()}" must provide a value.');
+        _fail(
+          'x:Resource "$normalizedKey" must provide a value.',
+          entryLocation,
+        );
       }
+      final entryKey = normalizedKey!;
       entries.add(
         RuntimeResourceEntry(
-          key: key.trim(),
+          key: entryKey,
           value: value,
           element: elementValue,
           isDynamic: isDynamic,
+          location: entryLocation,
         ),
       );
     }
@@ -261,23 +416,34 @@ class RuntimeXamlParser {
       states.add(_parseVisualStateDefinition(stateElement, widget));
     }
     if (states.isEmpty) {
-      throw ArgumentError('x:VisualStates requires at least one x:VisualState child.');
+      _fail(
+        'x:VisualStates requires at least one x:VisualState child.',
+        _elementLocation(element),
+      );
     }
     final initialState = element.getAttribute('initial')?.trim();
-    final durationAttr = element.getAttribute('defaultDuration');
+    final durationAttribute = element.getAttributeNode('defaultDuration');
+    final durationAttr = durationAttribute?.value;
     RuntimePropertyValue? defaultDuration;
     if (durationAttr != null && durationAttr.trim().isNotEmpty) {
       defaultDuration = _describeDirectiveValue(
         durationAttr,
         const PropertyMetadata(name: 'defaultDuration', type: 'Duration'),
+        location: durationAttribute == null
+            ? _elementLocation(element)
+            : _attributeLocation(durationAttribute),
       );
     }
-    final curveAttr = element.getAttribute('defaultCurve');
+    final curveAttribute = element.getAttributeNode('defaultCurve');
+    final curveAttr = curveAttribute?.value;
     RuntimePropertyValue? defaultCurve;
     if (curveAttr != null && curveAttr.trim().isNotEmpty) {
       defaultCurve = _describeDirectiveValue(
         curveAttr,
         const PropertyMetadata(name: 'defaultCurve', type: 'Curve'),
+        location: curveAttribute == null
+            ? _elementLocation(element)
+            : _attributeLocation(curveAttribute),
       );
     }
     final stateBinding = _parseBindingAttribute(element, 'state');
@@ -297,22 +463,30 @@ class RuntimeXamlParser {
   ) {
     final name = element.getAttribute('name');
     if (name == null || name.trim().isEmpty) {
-      throw ArgumentError('x:VisualState requires a name attribute.');
+      _fail('x:VisualState requires a name attribute.', _elementLocation(element));
     }
     RuntimePropertyValue? duration;
-    final durationAttr = element.getAttribute('duration');
+    final durationAttribute = element.getAttributeNode('duration');
+    final durationAttr = durationAttribute?.value;
     if (durationAttr != null && durationAttr.trim().isNotEmpty) {
       duration = _describeDirectiveValue(
         durationAttr,
         const PropertyMetadata(name: 'duration', type: 'Duration'),
+        location: durationAttribute == null
+            ? _elementLocation(element)
+            : _attributeLocation(durationAttribute),
       );
     }
     RuntimePropertyValue? curve;
-    final curveAttr = element.getAttribute('curve');
+    final curveAttribute = element.getAttributeNode('curve');
+    final curveAttr = curveAttribute?.value;
     if (curveAttr != null && curveAttr.trim().isNotEmpty) {
       curve = _describeDirectiveValue(
         curveAttr,
         const PropertyMetadata(name: 'curve', type: 'Curve'),
+        location: curveAttribute == null
+            ? _elementLocation(element)
+            : _attributeLocation(curveAttribute),
       );
     }
     final setters = <RuntimeVisualStateSetter>[];
@@ -322,24 +496,33 @@ class RuntimeXamlParser {
       }
       final propertyName = setter.getAttribute('property');
       if (propertyName == null || propertyName.trim().isEmpty) {
-        throw ArgumentError('x:Setter requires a property attribute.');
+        _fail('x:Setter requires a property attribute.', _elementLocation(setter));
       }
       final metadata = widget.properties[propertyName];
       if (metadata == null) {
-        throw ArgumentError(
+        _fail(
           'Widget ${widget.tagName} has no property "$propertyName" to animate.',
+          _elementLocation(setter),
         );
       }
       if (metadata.isChildProperty) {
-        throw ArgumentError(
+        _fail(
           'Visual states do not support child properties like "$propertyName" on ${widget.tagName}.',
+          _elementLocation(setter),
         );
       }
-      final valueAttr = setter.getAttribute('value');
+      final valueAttribute = setter.getAttributeNode('value');
+      final valueAttr = valueAttribute?.value;
       if (valueAttr == null || valueAttr.trim().isEmpty) {
-        throw ArgumentError('x:Setter for $propertyName requires a value.');
+        _fail('x:Setter for $propertyName requires a value.', _elementLocation(setter));
       }
-      final setterValue = _describeDirectiveValue(valueAttr, metadata);
+      final setterValue = _describeDirectiveValue(
+        valueAttr,
+        metadata,
+        location: valueAttribute == null
+            ? _elementLocation(setter)
+            : _attributeLocation(valueAttribute),
+      );
       setters.add(
         RuntimeVisualStateSetter(
           propertyName: metadata.name,
@@ -349,7 +532,10 @@ class RuntimeXamlParser {
       );
     }
     if (setters.isEmpty) {
-      throw ArgumentError('x:VisualState "${name.trim()}" must declare at least one x:Setter.');
+      _fail(
+        'x:VisualState "${name.trim()}" must declare at least one x:Setter.',
+        _elementLocation(element),
+      );
     }
     return RuntimeVisualState(
       name: name.trim(),
@@ -376,15 +562,21 @@ class RuntimeXamlParser {
   }
 
   RuntimeVisualStateTrigger _parseVisualStateTrigger(XmlElement element) {
-    final conditionAttr = element.getAttribute('condition');
+    final conditionAttribute = element.getAttributeNode('condition');
+    final conditionAttr = conditionAttribute?.value;
     _TriggerCondition? condition;
     if (conditionAttr != null && conditionAttr.trim().isNotEmpty) {
-      condition = _parseTriggerCondition(conditionAttr);
+      condition = _parseTriggerCondition(
+        conditionAttr,
+        location: conditionAttribute == null
+            ? _elementLocation(element)
+            : _attributeLocation(conditionAttribute),
+      );
     }
     final stateAttr = element.getAttribute('state');
     final stateName = (condition?.state ?? stateAttr)?.trim() ?? '';
     if (stateName.isEmpty) {
-      throw ArgumentError('x:Trigger requires a state name.');
+      _fail('x:Trigger requires a state name.', _elementLocation(element));
     }
     final bindingAttr = element.getAttribute('binding');
     final binding = condition?.binding ??
@@ -392,14 +584,20 @@ class RuntimeXamlParser {
             ? null
             : _parseBindingAttributeValue(bindingAttr));
     if (binding == null) {
-      throw ArgumentError('x:Trigger requires a binding expression.');
+      _fail('x:Trigger requires a binding expression.', _elementLocation(element));
     }
-    final equalsAttr = condition?.equals ?? element.getAttribute('equals');
+    final equalsAttribute = element.getAttributeNode('equals');
+    final equalsAttr = condition?.equals ?? equalsAttribute?.value;
+    final equalsLocation = condition?.location ??
+        (equalsAttribute == null
+            ? _elementLocation(element)
+            : _attributeLocation(equalsAttribute));
     RuntimePropertyValue? equalsValue;
     if (equalsAttr != null && equalsAttr.trim().isNotEmpty) {
       equalsValue = _describeDirectiveValue(
         equalsAttr,
         const PropertyMetadata(name: 'equals', type: 'Object?'),
+        location: equalsLocation,
       );
     }
     final negateValue =
@@ -443,24 +641,32 @@ class RuntimeXamlParser {
     String ownerNamespaceUri,
     String propertyName,
   ) {
+    final attributeLocation = _attributeLocation(attribute);
     final ownerMetadata = registry.lookup(ownerNamespaceUri, ownerName);
     if (ownerMetadata == null) {
-      throw ArgumentError(
+      _fail(
         'Unknown attached property owner "${_qualifiedOwnerName(ownerNamespaceUri, ownerName)}".',
+        attributeLocation,
       );
     }
     final metadata = ownerMetadata.attachedProperties[propertyName];
     if (metadata == null) {
-      throw ArgumentError(
+      _fail(
         'Widget ${ownerMetadata.tagName} has no attached property "$propertyName".',
+        attributeLocation,
       );
     }
-    final value = _describeValue(attribute.value.trim(), metadata);
+    final value = _describeValue(
+      attribute.value.trim(),
+      metadata,
+      location: attributeLocation,
+    );
     return RuntimeAttachedProperty(
       owner: ownerMetadata,
       ownerNamespaceUri: ownerNamespaceUri,
       metadata: metadata,
       value: value,
+      location: attributeLocation,
     );
   }
 
@@ -471,21 +677,25 @@ class RuntimeXamlParser {
   ) {
     final ownerMetadata = registry.lookup(info.ownerNamespaceUri, info.ownerName);
     if (ownerMetadata == null) {
-      throw ArgumentError(
+      _fail(
         'Unknown attached property owner "${_qualifiedOwnerName(info.ownerNamespaceUri, info.ownerName)}".',
+        _elementLocation(element),
       );
     }
     final metadata = ownerMetadata.attachedProperties[info.propertyName];
     if (metadata == null) {
-      throw ArgumentError(
+      _fail(
         'Widget ${ownerMetadata.tagName} has no attached property "${info.propertyName}".',
+        _elementLocation(element),
       );
     }
+    final elementLocation = _elementLocation(element);
     if (_usesChildElements(metadata)) {
       final childElements = element.children.whereType<XmlElement>().toList();
       if (childElements.isEmpty) {
-        throw ArgumentError(
+        _fail(
           'Attached property element <${element.name.local}> must declare child content.',
+          elementLocation,
         );
       }
       return RuntimeAttachedProperty(
@@ -493,18 +703,24 @@ class RuntimeXamlParser {
         ownerNamespaceUri: info.ownerNamespaceUri,
         metadata: metadata,
         value: null,
+        location: elementLocation,
         children: childElements
             .map((child) => _convertElement(child, uri))
             .toList(),
       );
     }
     final rawValue = _propertyElementValue(element);
-    final value = _describeValue(rawValue, metadata);
+    final value = _describeValue(
+      rawValue,
+      metadata,
+      location: elementLocation,
+    );
     return RuntimeAttachedProperty(
       owner: ownerMetadata,
       ownerNamespaceUri: info.ownerNamespaceUri,
       metadata: metadata,
       value: value,
+      location: elementLocation,
     );
   }
 
@@ -523,8 +739,9 @@ class RuntimeXamlParser {
     }
     final text = buffer.toString().trim();
     if (text.isEmpty) {
-      throw ArgumentError(
+      _fail(
         'Attached property element <${element.name.local}> must specify a value.',
+        _elementLocation(element),
       );
     }
     return text;
@@ -544,8 +761,9 @@ class RuntimeXamlParser {
       property.metadata.name,
     );
     if (!assignedAttached.add(key)) {
-      throw ArgumentError(
+      _fail(
         'Attached property ${property.owner.tagName}.${property.metadata.name} is assigned multiple times.',
+        property.location,
       );
     }
   }
@@ -565,7 +783,25 @@ class RuntimeXamlParser {
     return '$namespaceUri::$ownerName';
   }
 
-  RuntimePropertyValue _describeValue(String raw, PropertyMetadata metadata) {
+  XmlAttribute? _attributeByQualifiedNames(
+    XmlElement element,
+    List<String> names,
+  ) {
+    for (final name in names) {
+      for (final attribute in element.attributes) {
+        if (attribute.name.qualified == name) {
+          return attribute;
+        }
+      }
+    }
+    return null;
+  }
+
+  RuntimePropertyValue _describeValue(
+    String raw,
+    PropertyMetadata metadata, {
+    XamlLocation? location,
+  }) {
     final parsedValue = _parseValue(raw);
     if (parsedValue is BindingValue) {
       return RuntimeBindingValue(binding: parsedValue.binding);
@@ -598,7 +834,7 @@ class RuntimeXamlParser {
         isConst: false,
       );
     }
-    throw ArgumentError('Unsupported value "$raw" for ${metadata.name}.');
+    _fail('Unsupported value "$raw" for ${metadata.name}.', location);
   }
 
   XamlValue _parseValue(String text) {
@@ -703,11 +939,29 @@ class RuntimeXamlParser {
     }
   }
 
+  RuntimeTemplateKind? _templateKindForType(String type) {
+    final normalized = _normalizeType(type);
+    if (normalized.startsWith('XamlTemplateBuilder')) {
+      return RuntimeTemplateKind.templateBuilder;
+    }
+    if (normalized.startsWith('XamlDataTemplate')) {
+      return RuntimeTemplateKind.dataTemplate;
+    }
+    return null;
+  }
+
+  String _normalizeType(String type) => type.replaceAll('?', '').trim();
+
   RuntimePropertyValue _describeDirectiveValue(
     String raw,
-    PropertyMetadata metadata,
-  ) {
-    return _describeValue(raw.trim(), metadata);
+    PropertyMetadata metadata, {
+    XamlLocation? location,
+  }) {
+    return _describeValue(
+      raw.trim(),
+      metadata,
+      location: location,
+    );
   }
 
   BindingExpression? _parseBindingAttribute(
@@ -733,7 +987,8 @@ class RuntimeXamlParser {
   }
 
   bool? _parseBoolAttribute(XmlElement element, String name) {
-    final raw = element.getAttribute(name);
+    final attribute = element.getAttributeNode(name);
+    final raw = attribute?.value;
     if (raw == null || raw.trim().isEmpty) {
       return null;
     }
@@ -744,20 +999,35 @@ class RuntimeXamlParser {
     if (lower == 'false') {
       return false;
     }
-    throw ArgumentError('Invalid boolean literal "$raw" for $name.');
+    _fail(
+      'Invalid boolean literal "$raw" for $name.',
+      attribute == null ? _elementLocation(element) : _attributeLocation(attribute),
+    );
   }
 
-  _TriggerCondition _parseTriggerCondition(String raw) {
+  String? _literalAttribute(XmlElement element, String name) {
+    final raw = element.getAttribute(name);
+    if (raw == null) {
+      return null;
+    }
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  _TriggerCondition _parseTriggerCondition(
+    String raw, {
+    XamlLocation? location,
+  }) {
     final trimmed = raw.trim();
     if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
-      throw ArgumentError('Invalid Trigger condition "$raw".');
+      _fail('Invalid Trigger condition "$raw".', location);
     }
     final inner = trimmed.substring(1, trimmed.length - 1).trim();
     final spaceIndex = inner.indexOf(' ');
     final keyword =
         (spaceIndex == -1 ? inner : inner.substring(0, spaceIndex)).trim();
     if (keyword != 'Trigger') {
-      throw ArgumentError('Unsupported directive "$keyword" inside Trigger.');
+      _fail('Unsupported directive "$keyword" inside Trigger.', location);
     }
     final argsString =
         spaceIndex == -1 ? '' : inner.substring(spaceIndex + 1).trim();
@@ -774,6 +1044,7 @@ class RuntimeXamlParser {
       binding: binding,
       equals: equalsRaw,
       negate: negate,
+      location: location,
     );
   }
 
@@ -1237,10 +1508,30 @@ class RuntimeXamlParser {
   }
 }
 
+class _RuntimeDocumentMetadata {
+  const _RuntimeDocumentMetadata({
+    this.className,
+    this.dataType,
+    this.adapterSignature,
+  });
+
+  final String? className;
+  final String? dataType;
+  final String? adapterSignature;
+}
+
 class RuntimeXamlDocument {
-  const RuntimeXamlDocument({required this.root});
+  const RuntimeXamlDocument({
+    required this.root,
+    this.className,
+    this.dataType,
+    this.adapterSignature,
+  });
 
   final RuntimeXamlElement root;
+  final String? className;
+  final String? dataType;
+  final String? adapterSignature;
 }
 
 class RuntimeXamlElement {
@@ -1254,6 +1545,7 @@ class RuntimeXamlElement {
     required this.children,
     this.resources = const [],
     this.visualState,
+    this.location = XamlLocation.unknown,
   });
 
   final WidgetMetadata metadata;
@@ -1265,13 +1557,19 @@ class RuntimeXamlElement {
   final List<RuntimeXamlChild> children;
   final List<RuntimeResourceEntry> resources;
   final RuntimeVisualStateManager? visualState;
+  final XamlLocation location;
 }
 
 class RuntimeXamlDirective {
-  const RuntimeXamlDirective({required this.name, required this.value});
+  const RuntimeXamlDirective({
+    required this.name,
+    required this.value,
+    this.location = XamlLocation.unknown,
+  });
 
   final String name;
   final String value;
+  final XamlLocation location;
 }
 
 class RuntimeDirectiveElement {
@@ -1280,19 +1578,26 @@ class RuntimeDirectiveElement {
     required this.properties,
     required this.directiveChildren,
     required this.elementChildren,
+    this.location = XamlLocation.unknown,
   });
 
   final String name;
   final Map<String, String> properties;
   final List<RuntimeDirectiveElement> directiveChildren;
   final List<RuntimeXamlElement> elementChildren;
+  final XamlLocation location;
 }
 
 class RuntimeXamlProperty {
-  const RuntimeXamlProperty({required this.metadata, required this.value});
+  const RuntimeXamlProperty({
+    required this.metadata,
+    required this.value,
+    this.location = XamlLocation.unknown,
+  });
 
   final PropertyMetadata metadata;
   final RuntimePropertyValue value;
+  final XamlLocation location;
 }
 
 class RuntimeAttachedProperty {
@@ -1302,6 +1607,7 @@ class RuntimeAttachedProperty {
     required this.metadata,
     this.value,
     this.children = const [],
+    this.location = XamlLocation.unknown,
   });
 
   final WidgetMetadata owner;
@@ -1309,6 +1615,7 @@ class RuntimeAttachedProperty {
   final PropertyMetadata metadata;
   final RuntimePropertyValue? value;
   final List<RuntimeXamlElement> children;
+  final XamlLocation location;
 }
 
 class RuntimeResourceEntry {
@@ -1317,13 +1624,15 @@ class RuntimeResourceEntry {
     this.value,
     this.element,
     this.isDynamic = false,
-  }) : assert(value != null || element != null,
+    this.location = XamlLocation.unknown,
+  })  : assert(value != null || element != null,
             'Resource entry must include a value or an element.');
 
   final String key;
   final RuntimePropertyValue? value;
   final RuntimeXamlElement? element;
   final bool isDynamic;
+  final XamlLocation location;
 }
 
 class RuntimeVisualStateManager {
@@ -1430,6 +1739,22 @@ class RuntimeWireValue extends RuntimePropertyValue {
   final List<String> arguments;
 }
 
+class RuntimeTemplateValue extends RuntimePropertyValue {
+  const RuntimeTemplateValue({
+    required this.template,
+    required this.kind,
+    this.itemAlias,
+    this.indexAlias,
+  });
+
+  final RuntimeXamlElement template;
+  final RuntimeTemplateKind kind;
+  final String? itemAlias;
+  final String? indexAlias;
+}
+
+enum RuntimeTemplateKind { templateBuilder, dataTemplate }
+
 class _PropertyElementInfo {
   const _PropertyElementInfo({
     required this.propertyName,
@@ -1450,10 +1775,247 @@ class _TriggerCondition {
     this.binding,
     this.equals,
     this.negate = false,
+    this.location,
   });
 
   final String? state;
   final BindingExpression? binding;
   final String? equals;
   final bool negate;
+  final XamlLocation? location;
+}
+
+class _RuntimeLocationIndex {
+  _RuntimeLocationIndex({
+    required String source,
+    required XmlDocument document,
+    required Uri? uri,
+  }) : _lineTracker = _RuntimeLineTracker(uri, source) {
+    final snapshots = parseEvents(
+      source,
+      withLocation: true,
+    ).whereType<XmlStartElementEvent>().map(
+      (event) {
+        return _ElementSnapshot(
+          qualifiedName: event.name,
+          start: event.start,
+          end: event.stop,
+          attributeSpans: _collectAttributeSpans(source, event.start, event.stop),
+        );
+      },
+    ).toList(growable: false);
+    _assign(document.rootElement, snapshots.iterator);
+  }
+
+  final _RuntimeLineTracker _lineTracker;
+  final Map<XmlElement, XamlLocation> _elementLocations = {};
+  final Map<XmlAttribute, XamlLocation> _attributeLocations = {};
+
+  XamlLocation elementLocation(XmlElement element) {
+    return _elementLocations[element] ?? XamlLocation.unknown;
+  }
+
+  XamlLocation attributeLocation(XmlAttribute attribute) {
+    return _attributeLocations[attribute] ?? XamlLocation.unknown;
+  }
+
+  void _assign(XmlElement element, Iterator<_ElementSnapshot> iterator) {
+    XamlLocation elementLocation = XamlLocation.unknown;
+    List<_AttributeSpan> attributeSpans = const [];
+    if (iterator.moveNext()) {
+      final snapshot = iterator.current;
+      elementLocation = _lineTracker.locationFor(snapshot.start, snapshot.end);
+      attributeSpans = snapshot.attributeSpans;
+      assert(
+        snapshot.qualifiedName == element.name.qualified ||
+            (snapshot.qualifiedName == element.name.local &&
+                (element.name.prefix == null || element.name.prefix!.isEmpty)),
+        'Mismatched element ordering while assigning locations.',
+      );
+    }
+    _elementLocations[element] = elementLocation;
+    final attributes = element.attributes;
+    final limit =
+        attributeSpans.length < attributes.length ? attributeSpans.length : attributes.length;
+    for (var i = 0; i < limit; i++) {
+      _attributeLocations[attributes[i]] =
+          _lineTracker.locationFor(attributeSpans[i].start, attributeSpans[i].end);
+    }
+    for (final child in element.children.whereType<XmlElement>()) {
+      _assign(child, iterator);
+    }
+  }
+
+  static List<_AttributeSpan> _collectAttributeSpans(
+    String buffer,
+    int? start,
+    int? stop,
+  ) {
+    if (start == null || stop == null || start < 0 || stop <= start) {
+      return const [];
+    }
+    final tag = buffer.substring(start, stop);
+    if (tag.isEmpty) {
+      return const [];
+    }
+    final spans = <_AttributeSpan>[];
+    var index = 0;
+    if (tag[index] == '<') {
+      index++;
+      while (index < tag.length) {
+        final code = tag.codeUnitAt(index);
+        if (_isWhitespace(code) || tag[index] == '>' || tag[index] == '/') {
+          break;
+        }
+        index++;
+      }
+    }
+    while (index < tag.length) {
+      index = _consumeWhitespace(tag, index);
+      if (index >= tag.length) {
+        break;
+      }
+      final current = tag[index];
+      if (current == '>' || current == '/') {
+        index++;
+        continue;
+      }
+      final attributeStart = index;
+      while (index < tag.length) {
+        final code = tag.codeUnitAt(index);
+        if (code == 0x3D || _isWhitespace(code) || tag[index] == '>' || tag[index] == '/') {
+          break;
+        }
+        index++;
+      }
+      index = _consumeWhitespace(tag, index);
+      if (index < tag.length && tag[index] == '=') {
+        index++;
+        index = _consumeWhitespace(tag, index);
+        if (index < tag.length) {
+          final quote = tag[index];
+          if (quote == '"' || quote == '\'') {
+            index++;
+            while (index < tag.length && tag[index] != quote) {
+              index++;
+            }
+            if (index < tag.length) {
+              index++;
+            }
+          } else {
+            while (index < tag.length) {
+              final code = tag.codeUnitAt(index);
+              if (_isWhitespace(code) || tag[index] == '>' || tag[index] == '/') {
+                break;
+              }
+              index++;
+            }
+          }
+        }
+      }
+      spans.add(_AttributeSpan(start: start + attributeStart, end: start + index));
+    }
+    return spans;
+  }
+
+  static int _consumeWhitespace(String buffer, int index) {
+    while (index < buffer.length && _isWhitespace(buffer.codeUnitAt(index))) {
+      index++;
+    }
+    return index;
+  }
+
+  static bool _isWhitespace(int codeUnit) =>
+      codeUnit == 0x20 || codeUnit == 0x09 || codeUnit == 0x0A || codeUnit == 0x0D;
+}
+
+class _AttributeSpan {
+  const _AttributeSpan({required this.start, required this.end});
+
+  final int start;
+  final int end;
+}
+
+class _ElementSnapshot {
+  _ElementSnapshot({
+    required this.qualifiedName,
+    required this.start,
+    required this.end,
+    required this.attributeSpans,
+  });
+
+  final String qualifiedName;
+  final int? start;
+  final int? end;
+  final List<_AttributeSpan> attributeSpans;
+}
+
+class _RuntimeLineTracker {
+  _RuntimeLineTracker(this._uri, String source)
+      : _lineOffsets = _computeOffsets(source);
+
+  final Uri? _uri;
+  final List<int> _lineOffsets;
+
+  static List<int> _computeOffsets(String input) {
+    final offsets = <int>[0];
+    for (var i = 0; i < input.length; i++) {
+      final code = input.codeUnitAt(i);
+      if (code == 0x0A) {
+        offsets.add(i + 1);
+      } else if (code == 0x0D) {
+        if (i + 1 < input.length && input.codeUnitAt(i + 1) == 0x0A) {
+          offsets.add(i + 2);
+          i++;
+        } else {
+          offsets.add(i + 1);
+        }
+      }
+    }
+    return offsets;
+  }
+
+  XamlLocation locationFor(int? start, int? stop) {
+    if (start == null || stop == null || start < 0 || stop < start) {
+      return XamlLocation.unknown;
+    }
+    final position = _positionOf(start);
+    return XamlLocation(
+      uri: _uri,
+      offset: start,
+      line: position.line,
+      column: position.column,
+      length: stop - start,
+    );
+  }
+
+  _LinePosition _positionOf(int offset) {
+    if (_lineOffsets.isEmpty) {
+      return const _LinePosition(line: 1, column: 1);
+    }
+    var low = 0;
+    var high = _lineOffsets.length - 1;
+    while (low <= high) {
+      final mid = (low + high) >> 1;
+      final value = _lineOffsets[mid];
+      if (value <= offset) {
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    final lineIndex = (low - 1).clamp(0, _lineOffsets.length - 1);
+    final lineStart = _lineOffsets[lineIndex];
+    return _LinePosition(
+      line: lineIndex + 1,
+      column: (offset - lineStart) + 1,
+    );
+  }
+}
+
+class _LinePosition {
+  const _LinePosition({required this.line, required this.column});
+
+  final int line;
+  final int column;
 }

@@ -36,6 +36,8 @@ class XamlCompilationResult {
     required this.widgetCode,
     required this.widgetImports,
     this.adapterCode,
+    this.adapterSignature,
+    this.adapterDataType,
   });
 
   final XamlDocument document;
@@ -43,6 +45,8 @@ class XamlCompilationResult {
   final String widgetCode;
   final List<String> widgetImports;
   final String? adapterCode;
+  final String? adapterSignature;
+  final String? adapterDataType;
 }
 
 /// Orchestrates parsing, analysis, and emission for XAML documents.
@@ -72,15 +76,24 @@ class XamlCompiler {
     }
     final importsList = List<String>.unmodifiable(widgetImports);
     final descriptor = buildViewModelDescriptor(analyzed);
-    final adapterCode = descriptor == null
-        ? null
-        : const ViewModelAdapterGenerator().generate(descriptor);
+    String? adapterCode;
+    String? adapterSignature;
+    String? adapterDataType;
+    if (descriptor != null) {
+      final adapterOutput =
+          const ViewModelAdapterGenerator().generate(descriptor);
+      adapterCode = adapterOutput.code;
+      adapterSignature = adapterOutput.signature;
+      adapterDataType = descriptor.dataType ?? descriptor.className;
+    }
     return XamlCompilationResult(
       document: document,
       analyzedDocument: analyzed,
       widgetCode: widgetCode,
       widgetImports: importsList,
       adapterCode: adapterCode,
+      adapterSignature: adapterSignature,
+      adapterDataType: adapterDataType,
     );
   }
 
@@ -95,6 +108,13 @@ class XamlCompiler {
     for (final property in element.properties) {
       imports.addAll(_importsForValue(property.value));
     }
+     for (final attached in element.attachedProperties) {
+       final wrapperImport = attached.metadata.attachedWrapperImport;
+       if (wrapperImport != null && wrapperImport.isNotEmpty) {
+         imports.add(wrapperImport);
+       }
+       imports.addAll(_importsForValue(attached.value));
+     }
     for (final child in element.children) {
       imports.addAll(_collectElementImports(child));
     }

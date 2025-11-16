@@ -50,6 +50,19 @@ The widget registry is a versioned JSON/YAML description that tells `dart2xaml` 
 | `supportsExpression` | bool | ✖ | False when property must be literal/binding only. |
 | `converter` | string | ✖ | Named converter used to coerce strings into Dart values. |
 
+### Attached Properties
+
+`attachedProperties` follow the same map structure as `properties` but describe wrappers used for attached semantics such as `Grid.Row`. Each entry reuses `PropertyMetadata` plus the following optional fields:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `attachedWrapperClass` | string | ✔︎ | Wrapper widget that receives the attached values (e.g., `GridPlacement`). |
+| `attachedWrapperImport` | string | ✖ | Import that exposes the wrapper class so the emitter can add it to generated files. |
+| `attachedChildParameter` | string | ✖ | Name of the wrapper parameter that accepts the child widget (`child` by default). |
+| `attachedValueParameter` | string | ✖ | Name of the parameter the wrapper uses for the attached value (defaults to the property `name`). |
+
+The compiler and runtime loader group attached assignments by their wrapper class, emit a single wrapper, and pass the resolved values as named arguments before handing the child widget to the wrapper.
+
 ## Example Entry
 
 ```json

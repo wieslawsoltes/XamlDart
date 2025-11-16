@@ -98,7 +98,6 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
                     loader: _loader!,
                     factory: _factory,
                     adapterRegistry: _adapterRegistry,
-                    handshake: CounterVMBindingAdapter.bindingHandshake,
                     assetPath: 'assets/xaml/runtime_counter.xaml',
                     vm: _vm,
                     placeholder: const SizedBox(

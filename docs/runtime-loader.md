@@ -82,13 +82,12 @@ RuntimeXamlWidget<CounterVM>(
   loader: loader,
   factory: factory,
   adapterRegistry: adapterRegistry,
-  handshake: CounterVmAdapter.bindingHandshake,
   assetPath: 'assets/xaml/runtime_counter.xaml',
   vm: vm,
   placeholder: const CircularProgressIndicator(),
 );
 ```
-It loads the requested asset, validates the adapter handshake, and hands the parsed `RuntimeXamlDocument` to `RuntimeWidgetFactory`. When your markup relies on `{res}` bindings, wrap the widget in a `ResourceScope` that seeds the required keys so runtime-loaded trees see the same dictionary entries as their compile-time siblings.
+It loads the requested asset, validates the adapter handshake declared via `x:DataType`/`x:AdapterSignature`, and hands the parsed `RuntimeXamlDocument` to `RuntimeWidgetFactory`. When your markup relies on `{res}` bindings, wrap the widget in a `ResourceScope` that seeds the required keys so runtime-loaded trees see the same dictionary entries as their compile-time siblings. The CLI now backfills `x:AdapterSignature` whenever it emits a ViewModel adapter so runtime assets stay in sync automatically.
 
 ### Sample Demo
 `examples/7gui_app` includes the "Runtime Counter (Loader)" entry:

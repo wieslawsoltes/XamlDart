@@ -103,6 +103,10 @@ class PropertyMetadata {
     this.supportsBinding = true,
     this.supportsExpression = true,
     this.positionalIndex,
+    this.attachedWrapperClass,
+    this.attachedWrapperImport,
+    this.attachedChildParameter,
+    this.attachedValueParameter,
   });
 
   final String name;
@@ -113,6 +117,10 @@ class PropertyMetadata {
   final bool supportsBinding;
   final bool supportsExpression;
   final int? positionalIndex;
+  final String? attachedWrapperClass;
+  final String? attachedWrapperImport;
+  final String? attachedChildParameter;
+  final String? attachedValueParameter;
 
   Map<String, Object?> toJson() => <String, Object?>{
         'name': name,
@@ -123,6 +131,10 @@ class PropertyMetadata {
         'supportsBinding': supportsBinding,
         'supportsExpression': supportsExpression,
         'positionalIndex': positionalIndex,
+        'attachedWrapperClass': attachedWrapperClass,
+        'attachedWrapperImport': attachedWrapperImport,
+        'attachedChildParameter': attachedChildParameter,
+        'attachedValueParameter': attachedValueParameter,
       };
 
   static PropertyMetadata fromJson(Map<String, Object?> json) {
@@ -135,6 +147,10 @@ class PropertyMetadata {
       supportsBinding: json['supportsBinding'] as bool? ?? true,
       supportsExpression: json['supportsExpression'] as bool? ?? true,
       positionalIndex: json['positionalIndex'] as int?,
+      attachedWrapperClass: json['attachedWrapperClass'] as String?,
+      attachedWrapperImport: json['attachedWrapperImport'] as String?,
+      attachedChildParameter: json['attachedChildParameter'] as String?,
+      attachedValueParameter: json['attachedValueParameter'] as String?,
     );
   }
 }

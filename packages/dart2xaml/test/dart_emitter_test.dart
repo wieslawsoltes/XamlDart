@@ -80,6 +80,28 @@ WidgetRegistry _registry() {
       },
       constFriendly: false,
     ),
+    'Grid': WidgetMetadata(
+      tagName: 'Grid',
+      dartClass: 'Grid',
+      importUri: 'package:test/layout.dart',
+      properties: const {},
+      attachedProperties: const {
+        'Row': PropertyMetadata(
+          name: 'row',
+          type: 'int',
+          attachedWrapperClass: 'GridPlacement',
+          attachedWrapperImport: 'package:test/layout.dart',
+          attachedValueParameter: 'row',
+        ),
+        'Column': PropertyMetadata(
+          name: 'column',
+          type: 'int',
+          attachedWrapperClass: 'GridPlacement',
+          attachedWrapperImport: 'package:test/layout.dart',
+          attachedValueParameter: 'column',
+        ),
+      },
+    ),
   });
 }
 
@@ -109,6 +131,8 @@ void main() {
       ),
     );
     expect(code, contains("ValueKey('CountText')"));
+    expect(code, contains('XamlNamedElement('));
+    expect(code, contains("name: 'CountText'"));
   });
 
   test('emits widget class with resources when directives are present', () {
@@ -221,7 +245,10 @@ void main() {
     final emitter = DartEmitter();
     final code = emitter.emitWidget(analyzed, functionName: 'buildSlider');
 
-    expect(code, contains("value: xamlBind<double>(context, vm, const BindingRequest(path: 'progress', mode: BindingMode.twoWay))"));
+    expect(
+        code,
+        contains(
+            "value: xamlBind<double>(context, vm, const BindingRequest(path: 'progress', mode: BindingMode.twoWay))"));
     expect(code, contains('onChanged: (double value) {'));
     expect(
       code,
@@ -229,5 +256,23 @@ void main() {
         "xamlUpdateBinding(context, vm, const BindingRequest(path: 'progress', mode: BindingMode.twoWay), value);",
       ),
     );
+  });
+
+  test('emits attached property wrappers', () {
+    const source = '''
+<Column xmlns="urn:flutter">
+  <Text Grid.Row="2" Grid.Column="1" data="Hi" />
+</Column>
+''';
+
+    final analyzer = BindingAnalyzer(registry: _registry());
+    final document = XamlParser().parse(source);
+    final analyzed = analyzer.analyze(document);
+    final emitter = DartEmitter();
+    final code = emitter.emitWidget(analyzed, functionName: 'buildAttached');
+
+    expect(code, contains('GridPlacement('));
+    expect(code, contains('row: 2'));
+    expect(code, contains('column: 1'));
   });
 }

@@ -7,10 +7,20 @@ import 'package:crypto/crypto.dart';
 
 import 'viewmodel_descriptor.dart';
 
+class AdapterGenerationOutput {
+  const AdapterGenerationOutput({
+    required this.code,
+    required this.signature,
+  });
+
+  final String code;
+  final String signature;
+}
+
 class ViewModelAdapterGenerator {
   const ViewModelAdapterGenerator();
 
-  String generate(ViewModelDescriptor descriptor) {
+  AdapterGenerationOutput generate(ViewModelDescriptor descriptor) {
     final buffer = StringBuffer();
     buffer.writeln('// GENERATED CODE - VIEWMODEL ADAPTER');
     if (descriptor.hasWireCommands) {
@@ -137,7 +147,10 @@ class ViewModelAdapterGenerator {
       buffer.writeln('  return <Object?>[parameter];');
       buffer.writeln('}');
     }
-    return buffer.toString();
+    return AdapterGenerationOutput(
+      code: buffer.toString(),
+      signature: signature,
+    );
   }
 
   String _computeSignature(ViewModelDescriptor descriptor) {

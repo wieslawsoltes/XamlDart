@@ -1,4 +1,4 @@
-<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterRuntime" x:DataType="package:seven_gui_app/viewmodels/counter_vm.dart#CounterVM">
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterRuntime" x:DataType="package:seven_gui_app/viewmodels/counter_vm.dart#CounterVM" x:AdapterSignature="1044760754ffe0e9a91e925833c43bf170a3308a">
   <Padding padding="16">
     <Column crossAxisAlignment="start" mainAxisSize="min">
       <Text

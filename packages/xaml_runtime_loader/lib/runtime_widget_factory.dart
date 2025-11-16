@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:collection/collection.dart';
 import 'package:dart2xaml/dart2xaml.dart' as compiler;
 import 'package:flutter/foundation.dart';
@@ -5,13 +7,42 @@ import 'package:flutter/material.dart';
 import 'package:xaml_runtime/runtime.dart';
 
 import 'src/runtime_parser.dart';
+import 'src/location_formatter.dart';
 
 typedef RuntimeWidgetBuilder = Widget Function(RuntimeBuildContext context);
 
+typedef RuntimeAttachedPropertyBuilder<TVm extends Object>
+    = Widget Function(
+  _RuntimeBuildContext<TVm> context,
+  Widget child,
+  List<RuntimeResolvedAttachedProperty> properties,
+);
+
+class RuntimeResolvedAttachedProperty {
+  const RuntimeResolvedAttachedProperty({
+    required this.property,
+    this.value,
+    this.children = const [],
+  });
+
+  final RuntimeAttachedProperty property;
+  final Object? value;
+  final List<Widget> children;
+}
+
+String _messageWithLocation(String message, compiler.XamlLocation? location) {
+  return '$message${describeXamlLocation(location)}';
+}
+
 class RuntimeWidgetFactory<TVm extends Object> {
-  const RuntimeWidgetFactory(this.builders);
+  const RuntimeWidgetFactory(
+    this.builders, {
+    this.attachedPropertyBuilders = const {},
+  });
 
   final Map<String, RuntimeWidgetBuilder> builders;
+  final Map<String, RuntimeAttachedPropertyBuilder<TVm>>
+      attachedPropertyBuilders;
 
   Widget build(
     RuntimeXamlElement element,
@@ -46,7 +77,8 @@ class RuntimeWidgetFactory<TVm extends Object> {
         child: widget,
       );
     }
-    return _wrapDirectives(resourceState.context, widget);
+    widget = _wrapAttachedProperties(resourceState.context, widget);
+    return _wrapWithElementRegistration(resourceState.context, widget);
   }
 
   Widget _buildWithVisualStates(
@@ -240,12 +272,14 @@ class RuntimeWidgetFactory<TVm extends Object> {
     );
   }
 
-  Widget _wrapDirectives(
+  List<Widget> _buildDirectiveWidgets(
     _RuntimeBuildContext<TVm> context,
-    Widget child,
   ) {
-    Widget result = child;
     final directives = context.element.directiveChildren;
+    if (directives.isEmpty) {
+      return const [];
+    }
+    final widgets = <Widget>[];
     for (var i = 0; i < directives.length; i++) {
       final directive = directives[i];
       switch (directive.name) {
@@ -264,22 +298,28 @@ class RuntimeWidgetFactory<TVm extends Object> {
             directive.elementChildren.firstOrNull,
           );
           Widget? elseChild;
-          if (i + 1 < directives.length &&
-              directives[i + 1].name == 'Else') {
+          if (i + 1 < directives.length && directives[i + 1].name == 'Else') {
             elseChild = _buildDirectiveChild(
               context,
               directives[i + 1].elementChildren.firstOrNull,
             );
             i++;
           }
-          result = XamlIf(
-            test: testValue,
-            child: directiveChild ?? const SizedBox.shrink(),
-            elseChild: elseChild,
+          widgets.add(
+            XamlIf(
+              test: testValue,
+              child: directiveChild ?? const SizedBox.shrink(),
+              elseChild: elseChild,
+            ),
           );
           break;
         case 'Else':
-          throw ArgumentError('x:Else must follow an x:If directive.');
+          throw ArgumentError(
+            _messageWithLocation(
+              'x:Else must follow an x:If directive.',
+              directive.location,
+            ),
+          );
         case 'For':
           final itemsRequest =
               _parseDirectiveBinding(directive.properties['items']);
@@ -295,33 +335,122 @@ class RuntimeWidgetFactory<TVm extends Object> {
           final childElement = directive.elementChildren.isEmpty
               ? null
               : directive.elementChildren.first;
-          result = XamlFor<dynamic>(
-            items: items,
-            builder: (innerContext, item, index) {
-              if (childElement == null) {
-                return const SizedBox.shrink();
-              }
-              final templateScope = _TemplateScope(
-                itemAlias: alias,
-                item: item,
-                indexAlias: 'index',
-                index: index,
-              );
-              return build(
-                childElement,
-                context.buildContext,
-                context.vm,
-                context.adapter,
-                scope: templateScope,
-              );
-            },
+          widgets.add(
+            XamlFor<dynamic>(
+              items: items,
+              builder: (innerContext, item, index) {
+                if (childElement == null) {
+                  return const SizedBox.shrink();
+                }
+                final templateScope = _TemplateScope(
+                  itemAlias: alias,
+                  item: item,
+                  indexAlias: 'index',
+                  index: index,
+                );
+                return build(
+                  childElement,
+                  context.buildContext,
+                  context.vm,
+                  context.adapter,
+                  scope: templateScope,
+                );
+              },
+            ),
           );
           break;
         default:
           break;
       }
     }
-    return result;
+    return widgets;
+  }
+
+  Widget _wrapAttachedProperties(
+    _RuntimeBuildContext<TVm> context,
+    Widget child,
+  ) {
+    final properties = context.element.attachedProperties;
+    if (properties.isEmpty) {
+      return child;
+    }
+    final groups = LinkedHashMap<String, List<RuntimeAttachedProperty>>();
+    final order = <String>[];
+    for (final property in properties) {
+      final wrapperClass = property.metadata.attachedWrapperClass;
+      if (wrapperClass == null || wrapperClass.isEmpty) {
+        throw ArgumentError(
+          _messageWithLocation(
+            'Attached property ${property.owner.tagName}.${property.metadata.name} is missing a wrapper class.',
+            property.location,
+          ),
+        );
+      }
+      final existing = groups.putIfAbsent(wrapperClass, () {
+        order.add(wrapperClass);
+        return <RuntimeAttachedProperty>[];
+      });
+      existing.add(property);
+    }
+    var wrapped = child;
+    for (final wrapperClass in order.reversed) {
+      final builder = attachedPropertyBuilders[wrapperClass];
+      if (builder == null) {
+        final sourceProperty = groups[wrapperClass]!.first;
+        throw StateError(
+          _messageWithLocation(
+            'No attached property builder registered for wrapper "$wrapperClass".',
+            sourceProperty.location,
+          ),
+        );
+      }
+      final resolved = <RuntimeResolvedAttachedProperty>[];
+      for (final property in groups[wrapperClass]!) {
+        final value = property.value == null
+            ? null
+            : resolveValue<Object?>(property.value!, context);
+        final builtChildren = property.children.isEmpty
+            ? const <Widget>[]
+            : property.children
+                .map(
+                  (childElement) => build(
+                    childElement,
+                    context.buildContext,
+                    context.vm,
+                    context.adapter,
+                    scope: context.scope,
+                    inheritedResources: context.localResources,
+                  ),
+                )
+                .toList(growable: false);
+        resolved.add(
+          RuntimeResolvedAttachedProperty(
+            property: property,
+            value: value,
+            children: builtChildren,
+          ),
+        );
+      }
+      wrapped = builder(context, wrapped, resolved);
+    }
+    return wrapped;
+  }
+
+  Widget _wrapWithElementRegistration(
+    _RuntimeBuildContext<TVm> context,
+    Widget child,
+  ) {
+    final directive = context.element.directives.firstWhereOrNull(
+      (entry) => entry.name == 'Name',
+    );
+    final name = directive?.value.trim();
+    if (name == null || name.isEmpty) {
+      return child;
+    }
+    return XamlNamedElement(
+      name: name,
+      child: child,
+    );
   }
 
   Widget? _buildDirectiveChild(
@@ -379,9 +508,47 @@ class RuntimeWidgetFactory<TVm extends Object> {
     if (value is RuntimeLiteralValue) {
       return value.value as T?;
     }
+    if (value is RuntimeTemplateValue) {
+      final builder = _createTemplateBuilder(value, context);
+      switch (value.kind) {
+        case RuntimeTemplateKind.templateBuilder:
+          return builder as T?;
+        case RuntimeTemplateKind.dataTemplate:
+          return XamlDataTemplate<dynamic>(builder) as T?;
+      }
+    }
     return null;
   }
 
+  XamlTemplateBuilder<dynamic> _createTemplateBuilder(
+    RuntimeTemplateValue value,
+    _RuntimeBuildContext<TVm> context,
+  ) {
+    final effectiveItemAlias =
+        value.itemAlias == null || value.itemAlias!.isEmpty
+            ? 'item'
+            : value.itemAlias!;
+    final effectiveIndexAlias =
+        value.indexAlias == null || value.indexAlias!.isEmpty
+            ? 'index'
+            : value.indexAlias!;
+    return (buildContext, item, index) {
+      final templateScope = _TemplateScope(
+        itemAlias: effectiveItemAlias,
+        item: item,
+        indexAlias: effectiveIndexAlias,
+        index: index,
+      );
+      return build(
+        value.template,
+        buildContext,
+        context.vm,
+        context.adapter,
+        scope: templateScope,
+        inheritedResources: context.localResources,
+      );
+    };
+  }
 }
 
 abstract class RuntimeBuildContext {
@@ -469,16 +636,32 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
   Widget? child(String propertyName) {
     final elements = _childElements(propertyName);
     if (elements.isEmpty) {
-      return null;
+      if (_shouldInjectDirectiveChild(propertyName)) {
+        final directiveWidgets = factory._buildDirectiveWidgets(this);
+        if (directiveWidgets.isEmpty) {
+          return null;
+        }
+        if (directiveWidgets.length > 1) {
+          throw StateError(
+            _messageWithLocation(
+              'Default child property "$propertyName" cannot host multiple directive widgets on ${element.metadata.tagName}.',
+              element.location,
+            ),
+          );
+        }
+        return directiveWidgets.first;
+      }
+    } else {
+      return factory.build(
+        elements.first,
+        buildContext,
+        vm,
+        adapter,
+        scope: scope,
+        inheritedResources: _localResources,
+      );
     }
-    return factory.build(
-      elements.first,
-      buildContext,
-      vm,
-      adapter,
-      scope: scope,
-      inheritedResources: _localResources,
-    );
+    return null;
   }
 
   @override
@@ -486,7 +669,10 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
     final builtChild = child(propertyName);
     if (builtChild == null) {
       throw StateError(
-        'Child property \"$propertyName\" missing on ${element.metadata.tagName}.',
+        _messageWithLocation(
+          'Child property "$propertyName" missing on ${element.metadata.tagName}.',
+          element.location,
+        ),
       );
     }
     return builtChild;
@@ -495,10 +681,7 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
   @override
   List<Widget> children(String propertyName) {
     final elements = _childElements(propertyName);
-    if (elements.isEmpty) {
-      return const [];
-    }
-    return elements
+    final builtChildren = elements
         .map(
           (child) => factory.build(
             child,
@@ -510,6 +693,10 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
           ),
         )
         .toList();
+    if (_shouldInjectDirectiveList(propertyName)) {
+      builtChildren.addAll(factory._buildDirectiveWidgets(this));
+    }
+    return builtChildren;
   }
 
   @override
@@ -530,7 +717,10 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
     final result = value<T>(propertyName);
     if (result == null) {
       throw StateError(
-        'Property "$propertyName" missing on ${element.metadata.tagName}.',
+        _messageWithLocation(
+          'Property "$propertyName" missing on ${element.metadata.tagName}.',
+          element.location,
+        ),
       );
     }
     return result;
@@ -586,6 +776,20 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
       return childProps.first.name == propertyName;
     }
     return false;
+  }
+
+  bool _shouldInjectDirectiveList(String propertyName) {
+    if (element.directiveChildren.isEmpty) {
+      return false;
+    }
+    return _isDefaultListProperty(propertyName);
+  }
+
+  bool _shouldInjectDirectiveChild(String propertyName) {
+    if (element.directiveChildren.isEmpty) {
+      return false;
+    }
+    return _isDefaultChildProperty(propertyName);
   }
 }
 
@@ -707,8 +911,9 @@ BindingSourceDescriptor? _parseBindingSourceDescriptor(String? raw) {
     return null;
   }
   final normalized = trimmed.toLowerCase();
-  final separatorIndex =
-      normalized.indexOf('=') != -1 ? normalized.indexOf('=') : normalized.indexOf(':');
+  final separatorIndex = normalized.indexOf('=') != -1
+      ? normalized.indexOf('=')
+      : normalized.indexOf(':');
   if (separatorIndex != -1) {
     final kind = normalized.substring(0, separatorIndex).trim();
     final name = trimmed.substring(separatorIndex + 1).trim();

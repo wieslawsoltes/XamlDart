@@ -17,24 +17,23 @@ class CounterVMBindingAdapter extends BindingAdapter<CounterVM> {
 @override
 BindingAdapterHandshake<CounterVM>? get runtimeHandshake => bindingHandshake;
 
-  @override
-  ValueListenable<T>? bindingListenable<T>(CounterVM vm, String path) {
-    switch (path) {
-      case 'hasCountTrigger': return vm.hasCountTrigger as ValueListenable<T>;
-      default: return super.bindingListenable<T>(vm, path);
-    }
+@override
+ValueListenable<T>? bindingListenable<T>(CounterVM vm, String path) {
+  switch (path) {
+    case 'hasCountTrigger': return vm.hasCountTrigger as ValueListenable<T>;
+    default: return super.bindingListenable<T>(vm, path);
   }
+}
 
 @override
-  T? getValue<T>(CounterVM vm, String path) {
-    switch (path) {
-      case 'countLabel': return vm.countLabel as T?;
-      case 'hasCount': return vm.hasCount as T?;
-      case 'history': return vm.history as T?;
-      case 'hasHistory': return vm.hasHistory as T?;
-      default: return super.getValue<T>(vm, path);
-    }
+T? getValue<T>(CounterVM vm, String path) {
+  switch (path) {
+    case 'countLabel': return vm.countLabel as T?;
+    case 'hasCount': return vm.hasCount as T?;
+    case 'history': return vm.history as T?;
+    default: return super.getValue<T>(vm, path);
   }
+}
 
 @override
 Command? command(CounterVM vm, String name) {
@@ -61,17 +60,6 @@ Command? command(CounterVM vm, String name) {
       }
       return null;
     });
-    case 'reset': return Command.parameterized((parameter) {
-      final args = _commandArgs(parameter);
-      final result = Function.apply(vm.reset, args);
-      if (result is Future<void>) {
-        return result;
-      }
-      if (result is Future) {
-        return result.then((_) {});
-      }
-      return null;
-    });
     default: return super.command(vm, name);
   }
 }
@@ -90,3 +78,4 @@ List<Object?> _commandArgs(dynamic parameter) {
   }
   return <Object?>[parameter];
 }
+

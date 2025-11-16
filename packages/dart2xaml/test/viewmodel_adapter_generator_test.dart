@@ -36,7 +36,8 @@ void main() {
     );
 
     final generator = ViewModelAdapterGenerator();
-    final code = generator.generate(descriptor);
+    final result = generator.generate(descriptor);
+    final code = result.code;
 
     expect(
       code,
@@ -53,5 +54,6 @@ void main() {
     expect(code, contains("case 'reset': return Command.parameterized"));
     expect(code, contains('Function.apply(vm.reset'));
     expect(code, contains('List<Object?> _commandArgs'));
+    expect(result.signature, 'c06605ba0fe26fe70f9acce2a7e0e4d7012f12c3');
   });
 }

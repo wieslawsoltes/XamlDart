@@ -10,7 +10,7 @@ void main() {
     final registry = WidgetRegistry.fromJson(_registryJson);
     final parser = RuntimeXamlParser(registry: registry);
     const xml = '''
-<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterPage" x:DataType="CounterVM">
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterPage" x:DataType="package:app/viewmodels/counter_vm.dart#CounterVM" x:AdapterSignature="abc123">
   <Column>
     <Text data="{bind path=count}">
       <x:VisualStates initial="normal">
@@ -30,6 +30,9 @@ void main() {
     final document = parser.parse(xml);
     final root = document.root;
     expect(root.directiveChildren, isEmpty);
+    expect(document.className, 'ui/CounterPage');
+    expect(document.dataType, 'CounterVM');
+    expect(document.adapterSignature, 'abc123');
     final columnElement = root.children.single.element;
     expect(columnElement.directiveChildren, isEmpty);
     final textElem = columnElement.children.single.element;
@@ -134,5 +137,47 @@ void main() {
     final attached = document.root.attachedProperties.single;
     expect(attached.children, hasLength(1));
     expect(attached.children.first.metadata.tagName, 'RowDefinition');
+  });
+
+  test('parses template property elements into RuntimeTemplateValue', () {
+    final registry = WidgetRegistry({
+      'TemplateHost': WidgetMetadata(
+        tagName: 'TemplateHost',
+        dartClass: 'TemplateHost',
+        importUri: 'package:test/template.dart',
+        properties: const {
+          'builder': PropertyMetadata(
+            name: 'builder',
+            type: 'XamlTemplateBuilder<dynamic>',
+          ),
+        },
+      ),
+      'Text': WidgetMetadata(
+        tagName: 'Text',
+        dartClass: 'Text',
+        importUri: 'package:flutter/widgets.dart',
+        properties: const {
+          'data': PropertyMetadata(name: 'data', type: 'String'),
+        },
+      ),
+    });
+    const xml = '''
+<TemplateHost xmlns="urn:flutter">
+  <TemplateHost.builder as="person" index="idx">
+    <Text data="{bind path=person}" />
+  </TemplateHost.builder>
+</TemplateHost>
+''';
+    final parser = RuntimeXamlParser(registry: registry);
+    final document = parser.parse(xml);
+    final builderProp = document.root.properties.singleWhere(
+      (prop) => prop.metadata.name == 'builder',
+    );
+    expect(builderProp.value, isA<RuntimeTemplateValue>());
+    final templateValue = builderProp.value as RuntimeTemplateValue;
+    expect(templateValue.kind, RuntimeTemplateKind.templateBuilder);
+    expect(templateValue.itemAlias, 'person');
+    expect(templateValue.indexAlias, 'idx');
+    expect(templateValue.template.metadata.tagName, 'Text');
   });
 }

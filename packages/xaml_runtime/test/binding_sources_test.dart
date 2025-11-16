@@ -70,6 +70,44 @@ void main() {
     );
   });
 
+  testWidgets('XamlNamedElement auto-registers BindingProvider children',
+      (tester) async {
+    final vm = _DummyVm();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BindingScope<_DummyVm>(
+          vm: vm,
+          adapter: const _DummyAdapter(),
+          child: Column(
+            children: [
+              const XamlNamedElement(
+                name: 'Probe',
+                child: _BindingProviderWidget(
+                  values: {'answer': 42},
+                ),
+              ),
+              Builder(
+                builder: (context) {
+                  final value = xamlBind<int>(
+                    context,
+                    vm,
+                    const BindingRequest(
+                      path: 'answer',
+                      source: BindingSourceDescriptor.element('Probe'),
+                    ),
+                  );
+                  return Text('$value');
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('42'), findsOneWidget);
+  });
+
   testWidgets('element bindings subscribe to ValueListenables', (tester) async {
     final vm = _DummyVm();
     final peerVm = _PeerVm();
@@ -135,6 +173,23 @@ class _MapProvider implements BindingProvider {
 
 class _PeerVm {
   final ValueNotifier<int> count = ValueNotifier<int>(0);
+}
+
+class _BindingProviderWidget extends StatelessWidget
+    implements BindingProvider {
+  const _BindingProviderWidget({required this.values});
+
+  final Map<String, Object?> values;
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.shrink();
+  }
+
+  @override
+  T getBinding<T>(String path) {
+    return values[path] as T;
+  }
 }
 
 class _PeerAdapter extends BindingAdapter<_PeerVm> {

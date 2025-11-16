@@ -70,7 +70,7 @@ const _registryJson = '''
 ''';
 
 const _runtimeParityXaml = '''
-<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:DataType="package:app/viewmodels/dashboard_vm.dart#DashboardVm">
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:DataType="_ParityVm" x:AdapterSignature="runtime-parity-test">
   <Scaffold>
     <Scaffold.appBar>
       <AppBar>
@@ -156,7 +156,6 @@ void main() {
             loader: loader,
             factory: factory,
             adapterRegistry: adapterRegistry,
-            handshake: _parityHandshake,
             assetPath: 'memory://parity.xaml',
             vm: vm,
             placeholder: const SizedBox.shrink(),
@@ -410,6 +409,121 @@ void main() {
     vm.showDetails.value = true;
     await tester.pump();
     expect(find.text('Details'), findsOneWidget);
+  });
+
+  testWidgets('directive elements append to existing child lists',
+      (tester) async {
+    final textMetadata = WidgetMetadata(
+      tagName: 'Text',
+      dartClass: 'Text',
+      importUri: 'package:flutter/widgets.dart',
+      properties: const {
+        'data': PropertyMetadata(name: 'data', type: 'String'),
+      },
+    );
+    final columnMetadata = WidgetMetadata(
+      tagName: 'Column',
+      dartClass: 'Column',
+      importUri: 'package:flutter/widgets.dart',
+      properties: const {
+        'children': PropertyMetadata(
+          name: 'children',
+          type: 'List<Widget>',
+          isList: true,
+          isChildProperty: true,
+        ),
+      },
+    );
+    final staticChild = RuntimeXamlChild(
+      propertyName: null,
+      element: RuntimeXamlElement(
+        metadata: textMetadata,
+        namespace: 'urn:test',
+        directives: const [],
+        directiveChildren: const [],
+        properties: const [
+          RuntimeXamlProperty(
+            metadata: PropertyMetadata(name: 'data', type: 'String'),
+            value: RuntimeLiteralValue(
+              value: 'Static',
+              expression: 'Static',
+              isConst: true,
+            ),
+          ),
+        ],
+        attachedProperties: const [],
+        children: const [],
+      ),
+    );
+    final dynamicChild = RuntimeXamlElement(
+      metadata: textMetadata,
+      namespace: 'urn:test',
+      directives: const [],
+      directiveChildren: const [],
+      properties: const [
+        RuntimeXamlProperty(
+          metadata: PropertyMetadata(name: 'data', type: 'String'),
+          value: RuntimeLiteralValue(
+            value: 'Dynamic',
+            expression: 'Dynamic',
+            isConst: true,
+          ),
+        ),
+      ],
+      attachedProperties: const [],
+      children: const [],
+    );
+    final element = RuntimeXamlElement(
+      metadata: columnMetadata,
+      namespace: 'urn:test',
+      directives: const [],
+      directiveChildren: [
+        RuntimeDirectiveElement(
+          name: 'If',
+          properties: const {'test': '{bind path=showDetails}'},
+          directiveChildren: const [],
+          elementChildren: [dynamicChild],
+        ),
+      ],
+      properties: const [],
+      attachedProperties: const [],
+      children: [staticChild],
+    );
+    final vm = _ParityVm()..showDetails.value = true;
+    final adapter = const _ParityAdapter();
+    final factory = RuntimeWidgetFactory<_ParityVm>({
+      WidgetRegistry.qualifiedName('urn:test', 'Column'): (context) {
+        return Column(children: context.children('children'));
+      },
+      WidgetRegistry.qualifiedName('urn:test', 'Text'): (context) {
+        return Text(context.requireValue<String>('data'));
+      },
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BindingScope<_ParityVm>(
+          vm: vm,
+          adapter: adapter,
+          child: Builder(
+            builder: (context) {
+              return factory.build(
+                element,
+                context,
+                vm,
+                adapter,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    final column = tester.widget<Column>(find.byType(Column));
+    expect(column.children.length, 2);
+    expect(find.text('Static'), findsOneWidget);
+    expect(find.byType(XamlIf), findsOneWidget);
+    expect(find.text('Dynamic'), findsOneWidget);
   });
 
   test('parser captures attached property assignments', () {

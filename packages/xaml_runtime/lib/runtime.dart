@@ -603,8 +603,7 @@ class _BindingScopeState<TVm> extends State<BindingScope<TVm>> {
       listenable: listenable,
       listener: _handleBindingChange,
     );
-    _bindingSubscriptions[normalized] = subscription
-      ..listen();
+    _bindingSubscriptions[normalized] = subscription..listen();
   }
 
   void _disposeBindingSubscriptions() {
@@ -769,7 +768,8 @@ class _InheritedTemplateScope extends InheritedWidget {
     bool listen = true,
   }) {
     if (listen) {
-      return context.dependOnInheritedWidgetOfExactType<_InheritedTemplateScope>();
+      return context
+          .dependOnInheritedWidgetOfExactType<_InheritedTemplateScope>();
     }
     return context.getInheritedWidgetOfExactType<_InheritedTemplateScope>();
   }
@@ -826,6 +826,100 @@ void xamlUnregisterElement(BuildContext context, String name) {
     return;
   }
   inherited.unregisterElement(trimmed);
+}
+
+/// Wraps widgets tagged with `x:Name` to automatically register and unregister
+/// them with the nearest [BindingScope] so `{bind source=element ...}` works.
+class XamlNamedElement extends StatefulWidget {
+  const XamlNamedElement({
+    super.key,
+    required this.name,
+    required this.child,
+    this.value,
+  });
+
+  final String name;
+  final Widget child;
+  final Object? value;
+
+  @override
+  State<XamlNamedElement> createState() => _XamlNamedElementState();
+}
+
+class _XamlNamedElementState extends State<XamlNamedElement> {
+  _InheritedVm? _scope;
+  bool _isRegistered = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final newScope = _InheritedVm.of(context, listen: false);
+    if (!identical(newScope, _scope)) {
+      _unregister();
+      _scope = newScope;
+      if (_scope == null) {
+        throw BindingRuntimeException(
+          'BindingScope required to register element "${widget.name}".',
+        );
+      }
+    }
+    if (!_isRegistered) {
+      _register();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant XamlNamedElement oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.name != widget.name) {
+      _unregister(oldWidget.name);
+    }
+    _register();
+  }
+
+  @override
+  void dispose() {
+    _unregister();
+    super.dispose();
+  }
+
+  void _register() {
+    final scope = _scope;
+    if (scope == null) {
+      throw BindingRuntimeException(
+        'BindingScope required to register element "${widget.name}".',
+      );
+    }
+    final trimmed = widget.name.trim();
+    if (trimmed.isEmpty) {
+      throw BindingRuntimeException('Element name must not be empty.');
+    }
+    scope.registerElement(
+      trimmed,
+      BindingSourceEntry(
+        value: widget.value ?? widget.child,
+      ),
+    );
+    _isRegistered = true;
+  }
+
+  void _unregister([String? rawName]) {
+    final scope = _scope;
+    if (scope == null) {
+      _isRegistered = false;
+      return;
+    }
+    final trimmed = (rawName ?? widget.name).trim();
+    if (trimmed.isEmpty) {
+      _isRegistered = false;
+      return;
+    }
+    scope.unregisterElement(trimmed);
+    _isRegistered = false;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Allows custom resource containers (such as ThemeExtensions) to resolve
@@ -1453,7 +1547,8 @@ bool _equalsIgnoreCase(String a, String b) {
 String _normalizeTypeName(String input) {
   final trimmed = input.trim();
   final genericsIndex = trimmed.indexOf('<');
-  final base = genericsIndex == -1 ? trimmed : trimmed.substring(0, genericsIndex);
+  final base =
+      genericsIndex == -1 ? trimmed : trimmed.substring(0, genericsIndex);
   return base.replaceAll('?', '');
 }
 
@@ -1570,11 +1665,9 @@ void xamlUpdateBinding(
 class _BindingSource {
   const _BindingSource._(this.type, {this.identifier});
 
-  const _BindingSource.viewModel()
-      : this._(BindingSourceType.viewModel);
+  const _BindingSource.viewModel() : this._(BindingSourceType.viewModel);
 
-  const _BindingSource.resource()
-      : this._(BindingSourceType.resource);
+  const _BindingSource.resource() : this._(BindingSourceType.resource);
 
   const _BindingSource.element(String name)
       : this._(BindingSourceType.element, identifier: name);
@@ -1881,8 +1974,7 @@ class FxPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scaffold = Scaffold(body: child);
-    final existingResources =
-        _InheritedResources.of(context, listen: false);
+    final existingResources = _InheritedResources.of(context, listen: false);
     if (existingResources != null) {
       return scaffold;
     }

@@ -1,4 +1,5 @@
-import 'package:dart2xaml/dart2xaml.dart' show WidgetRegistry;
+import 'package:dart2xaml/dart2xaml.dart'
+    show PropertyMetadata, WidgetMetadata, WidgetRegistry;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xaml_runtime/runtime.dart';
@@ -21,11 +22,12 @@ void main() {
     final loader = RuntimeXamlLoader(
       parser: parser,
       adapterRegistry: adapterRegistry,
-      assetResolver: (_) async => '<SpyWidget xmlns="urn:flutter" />',
+      assetResolver: (_) async =>
+          '<SpyWidget xmlns="urn:flutter" xmlns:x="urn:fx" x:DataType="_FakeVm" x:AdapterSignature="test" />',
     );
     final factory = RuntimeWidgetFactory<_FakeVm>({
-      WidgetRegistry.qualifiedName('urn:flutter', 'SpyWidget'):
-          (_) => const _SpyWidgetMarker(),
+      WidgetRegistry.qualifiedName('urn:flutter', 'SpyWidget'): (_) =>
+          const _SpyWidgetMarker(),
     });
 
     await tester.pumpWidget(
@@ -34,7 +36,6 @@ void main() {
           loader: loader,
           factory: factory,
           adapterRegistry: adapterRegistry,
-          handshake: _handshake,
           assetPath: 'spy.xaml',
           vm: _FakeVm(),
         ),
@@ -56,8 +57,8 @@ void main() {
       assetResolver: (_) async => throw StateError('asset missing'),
     );
     final factory = RuntimeWidgetFactory<_FakeVm>({
-      WidgetRegistry.qualifiedName('urn:flutter', 'SpyWidget'):
-          (_) => const _SpyWidgetMarker(),
+      WidgetRegistry.qualifiedName('urn:flutter', 'SpyWidget'): (_) =>
+          const _SpyWidgetMarker(),
     });
 
     await tester.pumpWidget(
@@ -66,7 +67,6 @@ void main() {
           loader: loader,
           factory: factory,
           adapterRegistry: adapterRegistry,
-          handshake: _handshake,
           assetPath: 'spy_missing.xaml',
           vm: _FakeVm(),
           errorBuilder: (context, error) => Text('Error: $error'),
@@ -91,7 +91,7 @@ void main() {
       parser: parser,
       adapterRegistry: adapterRegistry,
       assetResolver: (_) async =>
-          '<SpyWidget xmlns="urn:flutter" data="{bind path=label}" />',
+          '<SpyWidget xmlns="urn:flutter" xmlns:x="urn:fx" x:DataType="_ReactiveVm" x:AdapterSignature="reactive" data="{bind path=label}" />',
     );
     final factory = RuntimeWidgetFactory<_ReactiveVm>({
       WidgetRegistry.qualifiedName('urn:flutter', 'SpyWidget'):
@@ -105,7 +105,6 @@ void main() {
           loader: loader,
           factory: factory,
           adapterRegistry: adapterRegistry,
-          handshake: _reactiveHandshake,
           assetPath: 'reactive.xaml',
           vm: vm,
         ),
@@ -119,6 +118,268 @@ void main() {
     await tester.pump();
 
     expect(find.text('updated'), findsOneWidget);
+  });
+
+  testWidgets(
+      'uses provided handshake when document omits adapter signature',
+      (tester) async {
+    final registry = WidgetRegistry.fromJson(registryJson);
+    final parser = RuntimeXamlParser(registry: registry);
+    final adapterRegistry = ViewModelAdapterRegistry()
+      ..register(
+        _handshake,
+        () => const _FakeAdapter(),
+      );
+    final loader = RuntimeXamlLoader(
+      parser: parser,
+      adapterRegistry: adapterRegistry,
+      assetResolver: (_) async =>
+          '<SpyWidget xmlns="urn:flutter" xmlns:x="urn:fx" x:DataType="_FakeVm" />',
+    );
+    final factory = RuntimeWidgetFactory<_FakeVm>({
+      WidgetRegistry.qualifiedName('urn:flutter', 'SpyWidget'): (_) =>
+          const _SpyWidgetMarker(),
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RuntimeXamlWidget<_FakeVm>(
+          loader: loader,
+          factory: factory,
+          adapterRegistry: adapterRegistry,
+          handshake: _handshake,
+          assetPath: 'spy_missing_signature.xaml',
+          vm: _FakeVm(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(_SpyWidgetMarker), findsOneWidget);
+  });
+
+  testWidgets('RuntimeWidgetFactory wraps named elements', (tester) async {
+    final registry = WidgetRegistry({
+      'Probe': WidgetMetadata(
+        tagName: 'Probe',
+        dartClass: '_SpyWidget',
+        importUri: 'package:test/spy.dart',
+      ),
+    });
+    const xml = '''
+<Probe xmlns="urn:flutter" xmlns:x="urn:fx" x:Name="Source" />
+''';
+    final parser = RuntimeXamlParser(registry: registry);
+    final document = parser.parse(xml);
+    final vm = _FakeVm();
+    final adapter = const _FakeAdapter();
+    final factory = RuntimeWidgetFactory<_FakeVm>({
+      WidgetRegistry.qualifiedName('urn:flutter', 'Probe'): (_) {
+        return const _SpyWidgetMarker();
+      },
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BindingScope<_FakeVm>(
+          vm: vm,
+          adapter: adapter,
+          child: Builder(
+            builder: (context) {
+              return factory.build(
+                document.root,
+                context,
+                vm,
+                adapter,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(XamlNamedElement), findsOneWidget);
+  });
+
+  testWidgets('RuntimeWidgetFactory applies attached properties',
+      (tester) async {
+    final probeMetadata = WidgetMetadata(
+      tagName: 'Probe',
+      dartClass: '_SpyWidget',
+      importUri: 'package:test/spy.dart',
+    );
+    final gridMetadata = WidgetMetadata(
+      tagName: 'Grid',
+      dartClass: '_Grid',
+      importUri: 'package:test/grid.dart',
+      attachedProperties: const {
+        'Row': PropertyMetadata(
+          name: 'row',
+          type: 'int',
+          attachedWrapperClass: '_GridPlacement',
+          attachedValueParameter: 'row',
+        ),
+        'Column': PropertyMetadata(
+          name: 'column',
+          type: 'int',
+          attachedWrapperClass: '_GridPlacement',
+          attachedValueParameter: 'column',
+        ),
+      },
+    );
+    final element = RuntimeXamlElement(
+      metadata: probeMetadata,
+      namespace: 'urn:test',
+      directives: const [],
+      directiveChildren: const [],
+      properties: const [],
+      attachedProperties: [
+        RuntimeAttachedProperty(
+          owner: gridMetadata,
+          ownerNamespaceUri: 'urn:test',
+          metadata: gridMetadata.attachedProperties['Row']!,
+          value: const RuntimeLiteralValue(
+            value: 3,
+            expression: '3',
+            isConst: true,
+          ),
+        ),
+        RuntimeAttachedProperty(
+          owner: gridMetadata,
+          ownerNamespaceUri: 'urn:test',
+          metadata: gridMetadata.attachedProperties['Column']!,
+          value: const RuntimeLiteralValue(
+            value: 5,
+            expression: '5',
+            isConst: true,
+          ),
+        ),
+      ],
+      children: const [],
+    );
+    final vm = _FakeVm();
+    final adapter = const _FakeAdapter();
+    _GridPlacement.lastRow = null;
+    _GridPlacement.lastColumn = null;
+    final factory = RuntimeWidgetFactory<_FakeVm>(
+      {
+        WidgetRegistry.qualifiedName('urn:test', 'Probe'): (_) =>
+            const _SpyWidgetMarker(),
+      },
+      attachedPropertyBuilders: {
+        '_GridPlacement': (context, child, properties) {
+          final row = properties
+              .firstWhere(
+                (prop) => prop.property.metadata.name == 'row',
+              )
+              .value as int?;
+          final column = properties
+              .firstWhere(
+                (prop) => prop.property.metadata.name == 'column',
+              )
+              .value as int?;
+          return _GridPlacement(
+            row: row,
+            column: column,
+            child: child,
+          );
+        },
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BindingScope<_FakeVm>(
+          vm: vm,
+          adapter: adapter,
+          child: Builder(
+            builder: (context) {
+              return factory.build(
+                element,
+                context,
+                vm,
+                adapter,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(_GridPlacement.lastRow, 3);
+    expect(_GridPlacement.lastColumn, 5);
+  });
+
+  testWidgets('RuntimeWidgetFactory resolves template properties into builders',
+      (tester) async {
+    final hostMetadata = WidgetMetadata(
+      tagName: 'TemplateHost',
+      dartClass: 'TemplateHost',
+      importUri: 'package:test/template.dart',
+      properties: const {
+        'builder': PropertyMetadata(
+          name: 'builder',
+          type: 'XamlTemplateBuilder<dynamic>',
+        ),
+      },
+    );
+    final textMetadata = WidgetMetadata(
+      tagName: 'Text',
+      dartClass: 'Text',
+      importUri: 'package:flutter/widgets.dart',
+      properties: const {
+        'data': PropertyMetadata(name: 'data', type: 'String'),
+      },
+    );
+    final registry = WidgetRegistry({
+      'TemplateHost': hostMetadata,
+      'Text': textMetadata,
+    });
+    const xml = '''
+<TemplateHost xmlns="urn:flutter">
+  <TemplateHost.builder as="person">
+    <Text data="{bind path=person}" />
+  </TemplateHost.builder>
+</TemplateHost>
+''';
+    final parser = RuntimeXamlParser(registry: registry);
+    final document = parser.parse(xml);
+    final vm = _FakeVm();
+    final adapter = const _FakeAdapter();
+    final factory = RuntimeWidgetFactory<_FakeVm>({
+      WidgetRegistry.qualifiedName('urn:flutter', 'TemplateHost'): (context) {
+        final template =
+            context.requireValue<XamlTemplateBuilder<dynamic>>('builder');
+        return Builder(
+          builder: (innerContext) => template(innerContext, 'rendered', 2),
+        );
+      },
+      WidgetRegistry.qualifiedName('urn:flutter', 'Text'): (context) {
+        final text = context.requireValue<String>('data');
+        return Text(text);
+      },
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BindingScope<_FakeVm>(
+          vm: vm,
+          adapter: adapter,
+          child: Builder(
+            builder: (context) {
+              return factory.build(
+                document.root,
+                context,
+                vm,
+                adapter,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('rendered'), findsOneWidget);
   });
 }
 
@@ -147,6 +408,28 @@ class _SpyWidgetMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const SizedBox(width: 10, height: 10);
+  }
+}
+
+class _GridPlacement extends StatelessWidget {
+  const _GridPlacement({
+    this.row,
+    this.column,
+    required this.child,
+  });
+
+  final int? row;
+  final int? column;
+  final Widget child;
+
+  static int? lastRow;
+  static int? lastColumn;
+
+  @override
+  Widget build(BuildContext context) {
+    lastRow = row;
+    lastColumn = column;
+    return child;
   }
 }
 
