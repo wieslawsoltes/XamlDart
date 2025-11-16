@@ -8,7 +8,7 @@
 
 ## Runtime (`xaml_runtime`)
 - `BindingScope` + adapters (`BindingProviderAdapter`) for ChangeNotifier/ValueListenable VMs.
-- `ResourceScope` / `ResourceDictionary` powering `{StaticResource}` (DynamicResource placeholder via ChangeNotifier).
+- `ResourceScope` / `ResourceDictionary` powering `{StaticResource}`/`{DynamicResource}` with cascading dictionaries, Theme fallbacks, and `xamlResource` lookups.
 - Control-flow & templating helpers: `XamlIf`, `XamlFor`, `XamlItemsControl`, `XamlDataTemplate` with optional caching.
 - Command helpers with `Command`/`CommandBuilder` glue together execute callbacks and `ValueListenable<bool>` enablement.
 - Routed-event utilities built on `Notification` (`RoutedEvent`, `RoutedEventListener`, `raiseRoutedEvent`) for light-weight bubbling semantics.
@@ -90,7 +90,7 @@ BindingScope(
   adapter: const BindingProviderAdapter<CounterVM>(),
   child: ResourceScope(
     dictionary: ResourceDictionary(),
-    child: buildCounter(context, vm),
+    child: UiCounterPage(vm: vm),
   ),
 );
 ```

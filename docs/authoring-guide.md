@@ -12,7 +12,7 @@ This guide shows how to author Flutter-first XAML files that align with the conc
 ## Counter Sample (7GUIs)
 
 ```xaml
-<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="pages/CounterPage" x:DataType="CounterVM">
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="pages/CounterPage" x:DataType="package:example/viewmodels/counter_vm.dart#CounterVM">
   <Scaffold>
     <appBar>
       <AppBar title="{bind path=title}" />
@@ -31,6 +31,8 @@ This guide shows how to author Flutter-first XAML files that align with the conc
   </Scaffold>
 </Page>
 ```
+
+`x:Class` identifies the public widget name emitted into the generated `.xaml.dart` file, while `x:DataType` uses the `package:some_package/path/to_vm.dart#TypeName` form so the emitter can import and strongly type the `vm` field for bindings.
 
 ### Matching ViewModel Snippet
 
@@ -177,13 +179,13 @@ class CounterVM with ChangeNotifier {
 
 ## Resources & Styles
 
-* Declare resources at any element using `<resources>` child nodes:
-  ```xaml
-  <Page.resources>
-    <Color x:Key="AccentColor">#FF0066</Color>
-    <TextStyle x:Key="HeadingStyle" FontSize="24" FontWeight="Bold" />
-  </Page.resources>
-  ```
+* Declare resources at any element using the `<x:Resources>` directive (each `<x:Resource>` provides a `key` and either a `value` attribute or an inline element):
+```xaml
+<x:Resources>
+  <x:Resource key="AccentColor" value="{val Color(0xFFFF0066)}" />
+  <x:Resource key="HeadingStyle" value="{val TextStyle(fontSize: 24, fontWeight: FontWeight.bold)}" />
+</x:Resources>
+```
 * Reference resources via `{res key=HeadingStyle}`. Use `mode=dynamic` when the resource may change at runtime (e.g., theme switching).
 
 ## Control Flow & Templates

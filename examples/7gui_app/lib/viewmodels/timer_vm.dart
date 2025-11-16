@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:xaml_runtime/runtime.dart';
 
-class TimerVM with ChangeNotifier implements BindingProvider {
+class TimerVM with ChangeNotifier {
   Timer? _timer;
   double _elapsedSeconds = 0;
 
@@ -37,16 +37,5 @@ class TimerVM with ChangeNotifier implements BindingProvider {
   void dispose() {
     stop();
     super.dispose();
-  }
-
-  @override
-  T getBinding<T>(String path) {
-    switch (path) {
-      case 'elapsedLabel':
-        return elapsedLabel as T;
-      case 'isRunning':
-        return isRunning as T;
-    }
-    throw ArgumentError('Unknown binding path: $path');
   }
 }

@@ -1,9 +1,9 @@
-import 'package:dart2xaml/dart2xaml.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:seven_gui_app/runtime/counter_vm_adapter.dart';
 import 'package:seven_gui_app/runtime/generated_runtime_widget_builders.dart';
 import 'package:seven_gui_app/viewmodels/counter_vm.dart';
+import 'package:seven_gui_app/ui/counter.xaml.adapter.dart';
+import 'package:dart2xaml/dart2xaml.dart';
 import 'package:xaml_runtime/runtime.dart';
 import 'package:xaml_runtime_loader/runtime_widget_factory.dart';
 import 'package:xaml_runtime_loader/runtime_xaml_widget.dart';
@@ -22,7 +22,10 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
   late final CounterVM _vm = CounterVM();
   late final ViewModelAdapterRegistry _adapterRegistry =
       ViewModelAdapterRegistry()
-        ..register(CounterVmAdapter.bindingHandshake, CounterVmAdapter.new);
+        ..register(
+          CounterVMBindingAdapter.bindingHandshake,
+          () => const CounterVMBindingAdapter(),
+        );
   late final ResourceDictionary _runtimeResources = ResourceDictionary()
     ..set(
       'CounterTextStyle',
@@ -53,11 +56,11 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
       'assets/xaml/runtime_counter.xaml',
     );
     final adapter = _adapterRegistry.resolve<CounterVM>(
-      dataType: CounterVmAdapter.bindingHandshake.dataType,
-      signature: CounterVmAdapter.bindingHandshake.signature,
+      dataType: CounterVMBindingAdapter.bindingHandshake.dataType,
+      signature: CounterVMBindingAdapter.bindingHandshake.signature,
       viewModel: _vm,
     );
-    final countValue = adapter.getValue<String>('count');
+    final countValue = adapter.getValue<String>(_vm, 'countLabel')!;
     return _RuntimeDemoData(
       document: document,
       adapter: adapter,
@@ -93,7 +96,7 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
                   loader: _loader!,
                   factory: _factory,
                   adapterRegistry: _adapterRegistry,
-                  handshake: CounterVmAdapter.bindingHandshake,
+                  handshake: CounterVMBindingAdapter.bindingHandshake,
                   assetPath: 'assets/xaml/runtime_counter.xaml',
                   vm: _vm,
                   placeholder: const SizedBox(
@@ -158,6 +161,6 @@ class _RuntimeDemoData {
   });
 
   final RuntimeXamlDocument document;
-  final ViewModelAdapter<CounterVM> adapter;
+  final BindingAdapter<CounterVM> adapter;
   final String count;
 }

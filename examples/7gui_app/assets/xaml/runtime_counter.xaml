@@ -1,6 +1,6 @@
-<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterRuntime" x:DataType="CounterVM">
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterRuntime" x:DataType="package:seven_gui_app/viewmodels/counter_vm.dart#CounterVM">
   <Column>
-    <Text data="{bind path=count}" style="{res key=CounterTextStyle}" />
+    <Text data="{bind path=countLabel}" style="{res key=CounterTextStyle}" />
     <Row>
       <ElevatedButton onPressed="{wire method=increment}">
         <Text data="+" />

@@ -16,6 +16,7 @@ class WidgetMetadata {
     this.constFriendly = false,
     this.canAcceptChildren = true,
     this.properties = const {},
+    this.attachedProperties = const {},
   });
 
   final String tagName;
@@ -24,6 +25,7 @@ class WidgetMetadata {
   final bool constFriendly;
   final bool canAcceptChildren;
   final Map<String, PropertyMetadata> properties;
+  final Map<String, PropertyMetadata> attachedProperties;
 
   WidgetMetadata copyWith({
     String? tagName,
@@ -32,6 +34,7 @@ class WidgetMetadata {
     bool? constFriendly,
     bool? canAcceptChildren,
     Map<String, PropertyMetadata>? properties,
+    Map<String, PropertyMetadata>? attachedProperties,
   }) {
     return WidgetMetadata(
       tagName: tagName ?? this.tagName,
@@ -40,6 +43,7 @@ class WidgetMetadata {
       constFriendly: constFriendly ?? this.constFriendly,
       canAcceptChildren: canAcceptChildren ?? this.canAcceptChildren,
       properties: properties ?? this.properties,
+      attachedProperties: attachedProperties ?? this.attachedProperties,
     );
   }
 
@@ -53,6 +57,9 @@ class WidgetMetadata {
       'properties': properties.map(
         (key, value) => MapEntry(key, value.toJson()),
       ),
+      'attachedProperties': attachedProperties.map(
+        (key, value) => MapEntry(key, value.toJson()),
+      ),
     };
   }
 
@@ -64,6 +71,14 @@ class WidgetMetadata {
         props[key] = PropertyMetadata.fromJson(value);
       }
     });
+    final attachedPropsJson =
+        json['attachedProperties'] as Map<String, Object?>? ?? {};
+    final attachedProps = <String, PropertyMetadata>{};
+    attachedPropsJson.forEach((key, value) {
+      if (value is Map<String, Object?>) {
+        attachedProps[key] = PropertyMetadata.fromJson(value);
+      }
+    });
     return WidgetMetadata(
       tagName: json['tag'] as String,
       dartClass: json['class'] as String,
@@ -71,6 +86,7 @@ class WidgetMetadata {
       constFriendly: json['constFriendly'] as bool? ?? false,
       canAcceptChildren: json['canAcceptChildren'] as bool? ?? true,
       properties: props,
+      attachedProperties: attachedProps,
     );
   }
 }
@@ -123,40 +139,193 @@ class PropertyMetadata {
   }
 }
 
+@immutable
+class WidgetNamespace {
+  const WidgetNamespace({
+    required this.prefix,
+    required this.uri,
+    required this.importUri,
+  });
+
+  final String prefix;
+  final String uri;
+  final String importUri;
+}
+
+class WidgetRegistryEntry {
+  const WidgetRegistryEntry({
+    required this.namespaceUri,
+    required this.metadata,
+  });
+
+  final String namespaceUri;
+  final WidgetMetadata metadata;
+}
+
 /// Aggregates all registered widgets and namespaces.
 class WidgetRegistry {
-  WidgetRegistry(this.widgets);
+  WidgetRegistry(
+    Map<String, WidgetMetadata> widgets, {
+    String defaultNamespaceUri = 'urn:flutter',
+    List<WidgetNamespace> namespaces = const [],
+  }) : this._(
+          widgetsByNamespace: {
+            defaultNamespaceUri: Map<String, WidgetMetadata>.unmodifiable(widgets),
+          },
+          namespaces: namespaces.isEmpty
+              ? [
+                  WidgetNamespace(
+                    prefix: '',
+                    uri: defaultNamespaceUri,
+                    importUri: '',
+                  ),
+                ]
+              : namespaces,
+          defaultNamespaceUri: defaultNamespaceUri,
+        );
+
+  WidgetRegistry._({
+    required Map<String, Map<String, WidgetMetadata>> widgetsByNamespace,
+    required List<WidgetNamespace> namespaces,
+    String? defaultNamespaceUri,
+  }) : this._internal(
+          normalizedNamespaces: _normalizeNamespaces(widgetsByNamespace),
+          namespaces: namespaces,
+          defaultNamespaceUri: defaultNamespaceUri,
+        );
+
+  WidgetRegistry._internal({
+    required Map<String, Map<String, WidgetMetadata>> normalizedNamespaces,
+    required List<WidgetNamespace> namespaces,
+    String? defaultNamespaceUri,
+  })  : _widgetsByNamespace = normalizedNamespaces,
+        namespaces = List<WidgetNamespace>.unmodifiable(namespaces),
+        _defaultNamespaceUri = defaultNamespaceUri ??
+            (namespaces.isNotEmpty ? namespaces.first.uri : ''),
+        widgets = Map<String, WidgetMetadata>.unmodifiable(
+          _flattenWidgets(normalizedNamespaces),
+        );
 
   factory WidgetRegistry.fromJson(String jsonSource, {Uri? relativeTo}) {
     final decoded = json.decode(jsonSource) as Map<String, Object?>;
-    final widgetsJson = decoded['widgets'] as List<Object?>? ?? [];
-    final widgets = <String, WidgetMetadata>{};
+    final namespaceNodes = decoded['namespaces'] as List<Object?>? ?? const [];
+    final namespaces = <WidgetNamespace>[
+      for (final raw in namespaceNodes)
+        if (raw is Map<String, Object?>)
+          WidgetNamespace(
+            prefix: (raw['prefix'] as String? ?? '').trim(),
+            uri: (raw['uri'] as String? ?? '').trim(),
+            importUri: _resolveNamespaceImport(
+              raw['package'] as String? ?? '',
+              relativeTo,
+            ),
+          ),
+    ];
+    final defaultNamespace = _selectDefaultNamespace(namespaces);
+    final defaultNamespaceUri = defaultNamespace?.uri ?? '';
+
+    final widgetsJson = decoded['widgets'] as List<Object?>? ?? const [];
+    final widgetsByNamespace = <String, Map<String, WidgetMetadata>>{};
     for (final raw in widgetsJson) {
-      if (raw is Map<String, Object?>) {
-        final metadata = WidgetMetadata.fromJson(raw);
-        widgets[metadata.tagName] = metadata;
+      if (raw is! Map<String, Object?>) {
+        continue;
       }
+      final metadata = WidgetMetadata.fromJson(raw);
+      final namespaceId = raw['namespace'] as String?;
+      final namespaceUri = _resolveWidgetNamespace(
+        namespaceId,
+        namespaces,
+        defaultNamespaceUri,
+      );
+      final namespaceWidgets = widgetsByNamespace.putIfAbsent(
+        namespaceUri,
+        () => <String, WidgetMetadata>{},
+      );
+      namespaceWidgets[metadata.tagName] = metadata;
     }
-    return WidgetRegistry(widgets);
+
+    return WidgetRegistry._(
+      widgetsByNamespace: widgetsByNamespace,
+      namespaces: namespaces,
+      defaultNamespaceUri: defaultNamespaceUri,
+    );
   }
 
   final Map<String, WidgetMetadata> widgets;
+  final List<WidgetNamespace> namespaces;
+  final Map<String, Map<String, WidgetMetadata>> _widgetsByNamespace;
+  final String? _defaultNamespaceUri;
 
-  WidgetMetadata? operator [](String tagName) => widgets[tagName];
+  Iterable<WidgetRegistryEntry> get entries sync* {
+    for (final namespace in _widgetsByNamespace.entries) {
+      for (final widget in namespace.value.entries) {
+        yield WidgetRegistryEntry(
+          namespaceUri: namespace.key,
+          metadata: widget.value,
+        );
+      }
+    }
+  }
 
-  bool containsTag(String tagName) => widgets.containsKey(tagName);
+  WidgetMetadata? operator [](String tagName) {
+    if (_defaultNamespaceUri == null || _defaultNamespaceUri!.isEmpty) {
+      return null;
+    }
+    return lookup(_defaultNamespaceUri!, tagName);
+  }
+
+  WidgetMetadata? lookup(String namespaceUri, String tagName) {
+    final namespaceWidgets = _widgetsByNamespace[namespaceUri];
+    return namespaceWidgets?[tagName];
+  }
+
+  bool containsTag(String tagName, {String? namespaceUri}) {
+    if (namespaceUri != null) {
+      return _widgetsByNamespace[namespaceUri]?.containsKey(tagName) ?? false;
+    }
+    if (_defaultNamespaceUri == null) {
+      return false;
+    }
+    return _widgetsByNamespace[_defaultNamespaceUri!]?.containsKey(tagName) ??
+        false;
+  }
 
   WidgetRegistry merge(WidgetRegistry other) {
-    final merged = Map<String, WidgetMetadata>.from(widgets);
-    merged.addAll(other.widgets);
-    return WidgetRegistry(merged);
+    final mergedNamespaces = <WidgetNamespace>[
+      ...namespaces,
+      for (final ns in other.namespaces)
+        if (!_containsNamespace(namespaces, ns.uri)) ns,
+    ];
+    final mergedWidgets = <String, Map<String, WidgetMetadata>>{};
+    void mergeSource(Map<String, Map<String, WidgetMetadata>> source) {
+      source.forEach((namespaceUri, widgetMap) {
+        final target = mergedWidgets.putIfAbsent(
+          namespaceUri,
+          () => <String, WidgetMetadata>{},
+        );
+        target.addAll(widgetMap);
+      });
+    }
+
+    mergeSource(_widgetsByNamespace);
+    mergeSource(other._widgetsByNamespace);
+
+    return WidgetRegistry._(
+      widgetsByNamespace: mergedWidgets,
+      namespaces: mergedNamespaces,
+      defaultNamespaceUri: _defaultNamespaceUri ?? other._defaultNamespaceUri,
+    );
   }
 
   String describe() {
     final buffer = StringBuffer();
-    widgets.forEach((tag, metadata) {
-      buffer.writeln('$tag -> ${metadata.dartClass} (${metadata.importUri})');
-    });
+    for (final entry in entries) {
+      final prefix = entry.namespaceUri.isEmpty ? '(default)' : entry.namespaceUri;
+      buffer.writeln(
+        '$prefix:${entry.metadata.tagName} -> '
+        '${entry.metadata.dartClass} (${entry.metadata.importUri})',
+      );
+    }
     return buffer.toString();
   }
 
@@ -167,5 +336,102 @@ class WidgetRegistry {
     }
     final resolved = baseUri.resolve(importPath);
     return p.normalize(resolved.toFilePath());
+  }
+
+  static String qualifiedName(String namespaceUri, String tagName) {
+    return '$namespaceUri::$tagName';
+  }
+
+  static Map<String, WidgetMetadata> _flattenWidgets(
+    Map<String, Map<String, WidgetMetadata>> source,
+  ) {
+    final flattened = <String, WidgetMetadata>{};
+    source.forEach((namespaceUri, widgets) {
+      widgets.forEach((tag, metadata) {
+        flattened[qualifiedName(namespaceUri, tag)] = metadata;
+      });
+    });
+    return flattened;
+  }
+
+  static Map<String, Map<String, WidgetMetadata>> _normalizeNamespaces(
+    Map<String, Map<String, WidgetMetadata>> input,
+  ) {
+    final normalized = <String, Map<String, WidgetMetadata>>{};
+    input.forEach((namespaceUri, widgets) {
+      normalized[namespaceUri] =
+          Map<String, WidgetMetadata>.unmodifiable(Map.of(widgets));
+    });
+    return Map<String, Map<String, WidgetMetadata>>.unmodifiable(normalized);
+  }
+
+  static String _resolveWidgetNamespace(
+    String? namespaceId,
+    List<WidgetNamespace> namespaces,
+    String fallback,
+  ) {
+    final trimmed = namespaceId?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return fallback;
+    }
+    final byUri = _findNamespaceByUri(namespaces, trimmed);
+    if (byUri != null) {
+      return byUri.uri;
+    }
+    final byPrefix = _findNamespaceByPrefix(namespaces, trimmed);
+    if (byPrefix != null) {
+      return byPrefix.uri;
+    }
+    return trimmed;
+  }
+
+  static String _resolveNamespaceImport(String package, Uri? relativeTo) {
+    final trimmed = package.trim();
+    if (trimmed.isEmpty || relativeTo == null) {
+      return trimmed;
+    }
+    return resolveImport(trimmed, relativeTo);
+  }
+
+  static bool _containsNamespace(
+    List<WidgetNamespace> namespaces,
+    String uri,
+  ) {
+    return _findNamespaceByUri(namespaces, uri) != null;
+  }
+
+  static WidgetNamespace? _findNamespaceByUri(
+    List<WidgetNamespace> namespaces,
+    String uri,
+  ) {
+    for (final namespace in namespaces) {
+      if (namespace.uri == uri) {
+        return namespace;
+      }
+    }
+    return null;
+  }
+
+  static WidgetNamespace? _findNamespaceByPrefix(
+    List<WidgetNamespace> namespaces,
+    String prefix,
+  ) {
+    for (final namespace in namespaces) {
+      if (namespace.prefix == prefix) {
+        return namespace;
+      }
+    }
+    return null;
+  }
+
+  static WidgetNamespace? _selectDefaultNamespace(
+    List<WidgetNamespace> namespaces,
+  ) {
+    for (final namespace in namespaces) {
+      if (namespace.prefix.isEmpty) {
+        return namespace;
+      }
+    }
+    return namespaces.isNotEmpty ? namespaces.first : null;
   }
 }

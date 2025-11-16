@@ -1,5 +1,5 @@
-import 'package:dart2xaml/dart2xaml.dart';
 import 'package:flutter/material.dart';
+import 'package:xaml_runtime/runtime.dart';
 
 import 'runtime_widget_factory.dart';
 import 'src/adapter_registry.dart';
@@ -90,11 +90,19 @@ class RuntimeXamlWidgetState<TVm extends Object>
           return Text('Runtime XAML error: ${snapshot.error}');
         }
         final data = snapshot.data!;
-        return widget.factory.build(
-          data.document.root,
-          context,
-          widget.vm,
-          data.adapter,
+        return BindingScope<TVm>(
+          vm: widget.vm,
+          adapter: data.adapter,
+          child: Builder(
+            builder: (scopeContext) {
+              return widget.factory.build(
+                data.document.root,
+                scopeContext,
+                widget.vm,
+                data.adapter,
+              );
+            },
+          ),
         );
       },
     );
@@ -108,5 +116,5 @@ class _RuntimeXamlSnapshot<TVm extends Object> {
   });
 
   final RuntimeXamlDocument document;
-  final ViewModelAdapter<TVm> adapter;
+  final BindingAdapter<TVm> adapter;
 }

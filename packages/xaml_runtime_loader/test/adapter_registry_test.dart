@@ -1,11 +1,11 @@
-import 'package:dart2xaml/dart2xaml.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xaml_runtime/runtime.dart';
 import 'package:xaml_runtime_loader/xaml_runtime_loader.dart';
 
 class FakeVm {}
 
-class FakeAdapter extends ViewModelAdapter<FakeVm> {
-  FakeAdapter(FakeVm vm) : super(vm);
+class FakeAdapter extends BindingAdapter<FakeVm> {
+  const FakeAdapter();
 
   @override
   BindingAdapterHandshake<FakeVm>? get runtimeHandshake =>
@@ -15,7 +15,7 @@ class FakeAdapter extends ViewModelAdapter<FakeVm> {
       );
 
   @override
-  T getValue<T>(String path) => throw UnimplementedError();
+  T? getValue<T>(FakeVm vm, String path) => throw UnimplementedError();
 }
 
 void main() {
@@ -26,7 +26,7 @@ void main() {
       signature: 'abc123',
     );
 
-    registry.register(handshake, (vm) => FakeAdapter(vm));
+    registry.register(handshake, () => const FakeAdapter());
 
     final adapter = registry.resolve<FakeVm>(
       dataType: 'FakeVm',
@@ -44,7 +44,7 @@ void main() {
       signature: 'abc123',
     );
 
-    registry.register(handshake, (vm) => FakeAdapter(vm));
+    registry.register(handshake, () => const FakeAdapter());
 
     expect(
       () => registry.resolve<FakeVm>(

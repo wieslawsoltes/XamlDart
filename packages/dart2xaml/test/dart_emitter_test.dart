@@ -25,6 +25,61 @@ WidgetRegistry _registry() {
         'data': PropertyMetadata(name: 'data', type: 'String'),
       },
     ),
+    'Scaffold': WidgetMetadata(
+      tagName: 'Scaffold',
+      dartClass: 'Scaffold',
+      importUri: 'package:flutter/material.dart',
+      properties: const {
+        'body': PropertyMetadata(
+          name: 'body',
+          type: 'Widget',
+          isChildProperty: true,
+        ),
+      },
+      constFriendly: false,
+    ),
+    'BuilderHost': WidgetMetadata(
+      tagName: 'BuilderHost',
+      dartClass: 'BuilderHost',
+      importUri: 'package:flutter/widgets.dart',
+      properties: const {
+        'builder': PropertyMetadata(
+          name: 'builder',
+          type: 'WidgetBuilder',
+        ),
+      },
+      constFriendly: false,
+    ),
+    'Button': WidgetMetadata(
+      tagName: 'Button',
+      dartClass: 'ElevatedButton',
+      importUri: 'package:flutter/material.dart',
+      properties: const {
+        'onPressed': PropertyMetadata(name: 'onPressed', type: 'VoidCallback?'),
+        'child': PropertyMetadata(
+          name: 'child',
+          type: 'Widget',
+          isChildProperty: true,
+        ),
+      },
+      constFriendly: false,
+    ),
+    'Slider': WidgetMetadata(
+      tagName: 'Slider',
+      dartClass: 'Slider',
+      importUri: 'package:flutter/material.dart',
+      properties: const {
+        'value': PropertyMetadata(
+          name: 'value',
+          type: 'double',
+        ),
+        'onChanged': PropertyMetadata(
+          name: 'onChanged',
+          type: 'ValueChanged<double>',
+        ),
+      },
+      constFriendly: false,
+    ),
   });
 }
 
@@ -47,7 +102,132 @@ void main() {
     expect(code, contains('Widget buildTree'));
     expect(code, contains('return Column('));
     expect(code, contains("'Hello'"));
-    expect(code, contains("xamlBind<String>(context, vm, 'count')"));
+    expect(
+      code,
+      contains(
+        "xamlBind<String>(context, vm, const BindingRequest(path: 'count'))",
+      ),
+    );
     expect(code, contains("ValueKey('CountText')"));
+  });
+
+  test('emits widget class with resources when directives are present', () {
+    const source = '''
+<Column xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/Foo" x:DataType="package:app/viewmodels/foo_vm.dart#FooVm">
+  <x:Resources>
+    <x:Resource key="Answer" value="{val 42}" />
+  </x:Resources>
+  <Text data="Hello" />
+</Column>
+''';
+
+    final analyzer = BindingAnalyzer(registry: _registry());
+    final document = XamlParser().parse(source);
+    final analyzed = analyzer.analyze(document);
+    final emitter = DartEmitter();
+    final code = emitter.emitWidget(analyzed);
+
+    expect(code, contains('class UiFoo extends StatelessWidget'));
+    expect(code, contains('final FooVm vm;'));
+    expect(code, contains('ResourceScope('));
+    expect(code, contains("dictionary.set('Answer', 42);"));
+  });
+
+  test('emits property elements targeting named child slots', () {
+    const source = '''
+<Scaffold xmlns="urn:flutter">
+  <Scaffold.body>
+    <Text data="Hello" />
+  </Scaffold.body>
+</Scaffold>
+''';
+
+    final analyzer = BindingAnalyzer(registry: _registry());
+    final document = XamlParser().parse(source);
+    final analyzed = analyzer.analyze(document);
+    final emitter = DartEmitter();
+    final code = emitter.emitWidget(analyzed, functionName: 'buildScaffold');
+    expect(code, contains('body: const Text('));
+    expect(code, contains("data: 'Hello'"));
+  });
+
+  test('emits typed closures for WidgetBuilder properties', () {
+    const source = '''
+<BuilderHost xmlns="urn:flutter">
+  <BuilderHost.builder>
+    <Text data="Inner" />
+  </BuilderHost.builder>
+</BuilderHost>
+''';
+
+    final analyzer = BindingAnalyzer(registry: _registry());
+    final document = XamlParser().parse(source);
+    final analyzed = analyzer.analyze(document);
+    final emitter = DartEmitter();
+    final code = emitter.emitWidget(analyzed, functionName: 'buildHost');
+    expect(code, contains('builder: (BuildContext context)'));
+    expect(code, contains('return const Text('));
+    expect(code, contains("data: 'Inner'"));
+  });
+
+  test('emits xamlCommand wrappers for wires', () {
+    const source = '''
+<Button xmlns="urn:flutter" xmlns:x="urn:fx" onPressed="{wire method=save}">
+  <Text data="Tap" />
+</Button>
+''';
+
+    final analyzer = BindingAnalyzer(registry: _registry());
+    final document = XamlParser().parse(source);
+    final analyzed = analyzer.analyze(document);
+    final emitter = DartEmitter();
+    final code = emitter.emitWidget(analyzed, functionName: 'buildButton');
+
+    expect(
+      code,
+      contains(
+        "xamlCommand(context, vm, 'save').asCallback()",
+      ),
+    );
+  });
+
+  test('emits binding source descriptors for resources', () {
+    const source = '''
+<Text xmlns="urn:flutter" xmlns:x="urn:fx" data="{bind path=AccentColor source=Resource}" />
+''';
+
+    final analyzer = BindingAnalyzer(registry: _registry());
+    final document = XamlParser().parse(source);
+    final analyzed = analyzer.analyze(document);
+    final emitter = DartEmitter();
+    final code = emitter.emitWidget(analyzed, functionName: 'buildText');
+
+    expect(
+      code,
+      contains(
+        'BindingRequest(path: \'AccentColor\', source: BindingSourceDescriptor.resource())',
+      ),
+    );
+  });
+
+  test('emits xamlUpdateBinding for two-way bindings', () {
+    const source = '''
+<Slider xmlns="urn:flutter" xmlns:x="urn:fx" value="{bind path=progress mode=TwoWay}" />
+''';
+
+    final analyzer = BindingAnalyzer(registry: _registry());
+    final document = XamlParser().parse(source);
+    final analyzed = analyzer.analyze(document);
+    final emitter = DartEmitter();
+    final code = emitter.emitWidget(analyzed, functionName: 'buildSlider');
+
+    expect(code, contains("value: xamlBind<double>(context, vm, const BindingRequest(path: 'progress', mode: BindingMode.twoWay))"));
+    expect(code, contains('onChanged: (double value) {'));
+    expect(
+      code,
+      contains(
+        "xamlUpdateBinding(context, vm, const BindingRequest(path: 'progress', mode: BindingMode.twoWay), value);",
+      ),
+    );
   });
 }

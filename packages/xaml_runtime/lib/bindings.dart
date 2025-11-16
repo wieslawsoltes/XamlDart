@@ -16,4 +16,5 @@ export 'runtime.dart'
         VisualStateValues,
         raiseRoutedEvent,
         xamlBind,
-        xamlCommand;
+        xamlCommand,
+        xamlUpdateBinding;

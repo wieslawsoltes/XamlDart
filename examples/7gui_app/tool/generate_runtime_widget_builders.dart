@@ -13,7 +13,7 @@ void main(List<String> args) {
   final output = _generateOutput(registry, config.factoryImport);
   File(config.outputPath).writeAsStringSync(output);
   stdout.writeln(
-    'Generated ${registry.widgets.length} widget builders → ${config.outputPath}',
+    'Generated ${registry.entries.length} widget builders → ${config.outputPath}',
   );
 }
 
@@ -50,10 +50,24 @@ String _generateOutput(WidgetRegistry registry, String factoryImport) {
     ..writeln(
       'final Map<String, RuntimeWidgetBuilder> generatedRuntimeWidgetBuilders = {',
     );
-  final entries = registry.widgets.entries.toList()
-    ..sort((a, b) => a.key.compareTo(b.key));
+  final entries = registry.entries.toList()
+    ..sort(
+      (a, b) => WidgetRegistry.qualifiedName(
+        a.namespaceUri,
+        a.metadata.tagName,
+      ).compareTo(
+        WidgetRegistry.qualifiedName(
+          b.namespaceUri,
+          b.metadata.tagName,
+        ),
+      ),
+    );
   for (final entry in entries) {
-    buffer.writeln("  '${entry.key}': _build${entry.key},");
+    final key = WidgetRegistry.qualifiedName(
+      entry.namespaceUri,
+      entry.metadata.tagName,
+    );
+    buffer.writeln("  '$key': ${_builderFunctionName(entry)},");
   }
   buffer
     ..writeln('};')
@@ -61,10 +75,12 @@ String _generateOutput(WidgetRegistry registry, String factoryImport) {
 
   for (final entry in entries) {
     buffer
-      ..writeln('Widget _build${entry.key}(RuntimeBuildContext context) {')
+      ..writeln(
+        'Widget ${_builderFunctionName(entry)}(RuntimeBuildContext context) {',
+      )
       ..writeln('  final namedArgs = <Symbol, dynamic>{};')
       ..writeln('  final positionalArgs = <dynamic>[];');
-    for (final property in entry.value.properties.values) {
+    for (final property in entry.metadata.properties.values) {
       _writePropertyAssignment(buffer, property);
     }
     buffer
@@ -72,7 +88,7 @@ String _generateOutput(WidgetRegistry registry, String factoryImport) {
       ..writeln('    positionalArgs.removeLast();')
       ..writeln('  }')
       ..writeln('  return Function.apply(')
-      ..writeln('    ${entry.value.dartClass}.new,')
+      ..writeln('    ${entry.metadata.dartClass}.new,')
       ..writeln('    positionalArgs,')
       ..writeln('    namedArgs,')
       ..writeln('  ) as Widget;')
@@ -84,12 +100,25 @@ String _generateOutput(WidgetRegistry registry, String factoryImport) {
 
 List<String> _collectImports(WidgetRegistry registry, String factoryImport) {
   final imports = <String>{};
-  for (final metadata in registry.widgets.values) {
-    imports.add(metadata.importUri);
+  for (final entry in registry.entries) {
+    imports.add(entry.metadata.importUri);
   }
   imports.add(factoryImport);
   final sorted = imports.toList()..sort();
   return sorted;
+}
+
+String _builderFunctionName(WidgetRegistryEntry entry) {
+  final qualified = WidgetRegistry.qualifiedName(
+    entry.namespaceUri,
+    entry.metadata.tagName,
+  );
+  final safeBase = qualified
+      .replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_')
+      .replaceAll(RegExp('_+'), '_');
+  final hash =
+      entry.namespaceUri.isEmpty ? '' : '_${entry.namespaceUri.hashCode.abs()}';
+  return '_build${safeBase}$hash';
 }
 
 String _propertyAccessor(PropertyMetadata metadata) {

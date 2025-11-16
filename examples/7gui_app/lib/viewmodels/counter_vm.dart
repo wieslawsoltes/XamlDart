@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:xaml_runtime/runtime.dart';
 
-class CounterVM with ChangeNotifier implements BindingProvider {
+class CounterVM with ChangeNotifier {
   int _count = 0;
   int get count => _count;
+  String get countLabel => _count.toString();
   bool get hasCount => _count > 0;
   final List<String> _history = <String>[];
   List<String> get history => List.unmodifiable(_history);
@@ -27,20 +28,5 @@ class CounterVM with ChangeNotifier implements BindingProvider {
 
   void _syncHasCountState() {
     _hasCountNotifier.value = _count > 0;
-  }
-
-  @override
-  T getBinding<T>(String path) {
-    switch (path) {
-      case 'count':
-        return count.toString() as T;
-      case 'hasCount':
-        return hasCount as T;
-      case 'hasCountTrigger':
-        return hasCountTrigger as T;
-      case 'history':
-        return history as T;
-    }
-    throw ArgumentError('Unknown binding path: $path');
   }
 }

@@ -20,4 +20,4 @@ Create a `build.yaml` entry (already shipped in `dart2xaml`) and run:
 flutter pub run build_runner build --delete-conflicting-outputs
 ```
 
-Every `lib/**.xaml` file produces a sibling `*.xaml.dart` containing a Dart function (e.g., `buildCounterPage`) that you can import into your app code. Hot reload works because `build_runner watch` regenerates the Dart file on save.
+Every `lib/**.xaml` file produces a sibling `*.xaml.dart`. When the markup includes `x:Class`, the generator emits a typed `StatelessWidget` (e.g., `UiCounterPage`) with a strongly typed `vm` field inferred from `x:DataType` (`package:app/viewmodels/foo_vm.dart#FooVM`). Without `x:Class`, the output falls back to a `buildFoo(BuildContext, vm)` helper. Hot reload still works because `build_runner watch` regenerates the Dart file on save.

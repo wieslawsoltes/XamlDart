@@ -1,8 +1,6 @@
 /// Describes ViewModel bindings that the adapter generator consumes.
 library;
 
-import 'runtime_base.dart';
-
 class ViewModelDescriptor {
   const ViewModelDescriptor({
     required this.className,
@@ -12,6 +10,7 @@ class ViewModelDescriptor {
     this.listenables = const [],
     this.values = const [],
     this.commands = const [],
+    this.wireCommands = const [],
     this.runtimeImport = 'package:xaml_runtime/runtime.dart',
   });
 
@@ -22,7 +21,10 @@ class ViewModelDescriptor {
   final List<ViewModelListenableDescriptor> listenables;
   final List<ViewModelValueDescriptor> values;
   final List<ViewModelCommandDescriptor> commands;
+  final List<ViewModelWireDescriptor> wireCommands;
   final String runtimeImport;
+
+  bool get hasWireCommands => wireCommands.isNotEmpty;
 }
 
 class ViewModelListenableDescriptor {
@@ -61,4 +63,12 @@ class ViewModelCommandDescriptor {
 
   final String name;
   final String expression;
+}
+
+class ViewModelWireDescriptor {
+  const ViewModelWireDescriptor({
+    required this.name,
+  });
+
+  final String name;
 }

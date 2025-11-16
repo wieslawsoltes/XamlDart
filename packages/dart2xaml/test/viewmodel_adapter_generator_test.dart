@@ -30,17 +30,28 @@ void main() {
       commands: [
         ViewModelCommandDescriptor(name: 'increment', expression: 'vm.increment'),
       ],
+      wireCommands: [
+        ViewModelWireDescriptor(name: 'reset'),
+      ],
     );
 
     final generator = ViewModelAdapterGenerator();
     final code = generator.generate(descriptor);
 
-    expect(code, contains("class CounterVMAdapter extends ViewModelAdapter<CounterVM>"));
+    expect(
+      code,
+      contains(
+        "class CounterVMAdapter extends BindingAdapter<CounterVM>",
+      ),
+    );
     expect(code, contains('bindingHandshake'));
     expect(code, contains('runtimeHandshake => bindingHandshake'));
-    expect(code, contains("case 'count':"));
-    expect(code, contains("case 'title':"));
+    expect(code, contains("ValueListenable<T>? bindingListenable"));
+    expect(code, contains("case 'title': return vm.title as T?;"));
     expect(code, contains("vm.name = value as String"));
-    expect(code, contains("case 'increment':"));
+    expect(code, contains("Command? command(CounterVM vm, String name)"));
+    expect(code, contains("case 'reset': return Command.parameterized"));
+    expect(code, contains('Function.apply(vm.reset'));
+    expect(code, contains('List<Object?> _commandArgs'));
   });
 }

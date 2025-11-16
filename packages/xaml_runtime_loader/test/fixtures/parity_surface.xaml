@@ -1,0 +1,34 @@
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/DashboardPage" x:DataType="package:app/viewmodels/dashboard_vm.dart#DashboardVm">
+  <x:Resources>
+    <x:Resource key="AccentGreeting" value="Welcome runtime" />
+    <x:Resource key="EmptyStateLabel" value="No details available." />
+  </x:Resources>
+  <Scaffold>
+    <Scaffold.appBar>
+      <AppBar>
+        <AppBar.title>
+          <Text data="{bind path=title}" />
+        </AppBar.title>
+        <AppBar.actions>
+          <ElevatedButton onPressed="{wire method=refresh}">
+            <Text data="Refresh Dashboard" />
+          </ElevatedButton>
+        </AppBar.actions>
+      </AppBar>
+    </Scaffold.appBar>
+    <Scaffold.body>
+      <Column mainAxisAlignment="center">
+        <Container padding="12" color="#FF336699">
+          <Text data="{res key=AccentGreeting}" />
+        </Container>
+        <x:If test="{bind path=showDetails}">
+          <Text data="{bind path=detailText}" />
+        </x:If>
+        <x:Else>
+          <Text data="{res key=EmptyStateLabel}" />
+        </x:Else>
+        <Text data="{bind path=count, source=vm}" />
+      </Column>
+    </Scaffold.body>
+  </Scaffold>
+</Page>

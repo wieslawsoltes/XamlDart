@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:xaml_runtime/runtime.dart';
 
-class TemperatureConverterVM with ChangeNotifier implements BindingProvider {
+class TemperatureConverterVM with ChangeNotifier {
   double _celsius = 0;
 
   double get celsius => _celsius;
@@ -32,16 +32,5 @@ class TemperatureConverterVM with ChangeNotifier implements BindingProvider {
 
   double _celsiusFromFahrenheit(double value) {
     return (value - 32) * 5 / 9;
-  }
-
-  @override
-  T getBinding<T>(String path) {
-    switch (path) {
-      case 'celsiusLabel':
-        return celsiusLabel as T;
-      case 'fahrenheitLabel':
-        return fahrenheitLabel as T;
-    }
-    throw ArgumentError('Unknown binding path: $path');
   }
 }

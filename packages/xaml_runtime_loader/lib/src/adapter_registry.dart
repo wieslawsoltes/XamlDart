@@ -1,8 +1,8 @@
 library xaml_runtime_loader_adapter_registry;
 
-import 'package:dart2xaml/dart2xaml.dart';
+import 'package:xaml_runtime/runtime.dart';
 
-typedef ViewModelAdapterFactory<TVm> = ViewModelAdapter<TVm> Function(TVm vm);
+typedef ViewModelAdapterFactory<TVm> = BindingAdapter<TVm> Function();
 
 class ViewModelAdapterRegistry {
   final Map<String, _AdapterEntry> _entries = {};
@@ -13,13 +13,15 @@ class ViewModelAdapterRegistry {
   ) {
     _entries[handshake.dataType] = _AdapterEntry(
       signature: handshake.signature,
-      builder: (dynamic vm) {
+      typeCheck: (dynamic vm) {
         if (vm is! TVm) {
           throw ArgumentError(
             'ViewModel for ${handshake.dataType} does not match the adapter type.',
           );
         }
-        final adapter = factory(vm);
+      },
+      builder: () {
+        final adapter = factory();
         final adapterHandshake = adapter.runtimeHandshake;
         if (adapterHandshake == null ||
             adapterHandshake.signature != handshake.signature) {
@@ -32,7 +34,7 @@ class ViewModelAdapterRegistry {
     );
   }
 
-  ViewModelAdapter<TVm> resolve<TVm>({
+  BindingAdapter<TVm> resolve<TVm>({
     required String dataType,
     required String signature,
     required TVm viewModel,
@@ -44,14 +46,20 @@ class ViewModelAdapterRegistry {
     if (entry.signature != signature) {
       throw StateError('Adapter signature mismatch for $dataType.');
     }
-    final adapter = entry.builder(viewModel);
-    return adapter as ViewModelAdapter<TVm>;
+    entry.typeCheck(viewModel);
+    final adapter = entry.builder();
+    return adapter as BindingAdapter<TVm>;
   }
 }
 
 class _AdapterEntry {
-  _AdapterEntry({required this.signature, required this.builder});
+  _AdapterEntry({
+    required this.signature,
+    required this.typeCheck,
+    required this.builder,
+  });
 
   final String signature;
-  final ViewModelAdapter<dynamic> Function(dynamic vm) builder;
+  final void Function(dynamic vm) typeCheck;
+  final BindingAdapter<dynamic> Function() builder;
 }

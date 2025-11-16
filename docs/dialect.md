@@ -7,7 +7,7 @@ This document pins down the syntax and semantic rules for the XamlDart dialect s
 * Default namespace (`xmlns="urn:flutter"`) points to Flutter core/Material widgets.
 * `xmlns:x="urn:fx"` exposes meta directives and compile-time hints:
   * `x:Class` – generated Dart symbol to emit (`pages/CounterPage`).
-  * `x:DataType` – ViewModel type (`CounterVM`).
+  * `x:DataType` – ViewModel type (`package:app/viewmodels/counter_vm.dart#CounterVM`).
   * `x:Name` – emitted as `Key` + binding hook.
   * `x:If`, `x:Else`, `x:For` – control-flow directives.
   * `x:Key` – resource identifiers when defining dictionaries.
@@ -79,7 +79,7 @@ Declares storyboard-style animations compiled into tweens/controllers. Placehold
 * `x:If` – wraps the element’s children in a generated conditional builder listening to the provided binding/expression.
 * `x:Else` – sibling fallback when the previous `x:If` evaluates to false.
 * `x:For` – translates into builder loops (`items="{bind path=Items}" as="item" index="idx"`).
-* `x:DataType` – ensures strongly typed VM access in generated Dart.
+* `x:DataType` – ensures strongly typed VM access in generated Dart; specify as `package:uri/to_vm.dart#TypeName`.
 * `x:Name` – used for resource lookup, binding element references, and DevTools keys.
 
 ## Control Flow Examples

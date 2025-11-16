@@ -5,7 +5,6 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import 'runtime_base.dart';
 import 'viewmodel_descriptor.dart';
 
 class ViewModelAdapterGenerator {
@@ -14,17 +13,18 @@ class ViewModelAdapterGenerator {
   String generate(ViewModelDescriptor descriptor) {
     final buffer = StringBuffer();
     buffer.writeln('// GENERATED CODE - VIEWMODEL ADAPTER');
+    if (descriptor.hasWireCommands) {
+      buffer.writeln("import 'dart:async';");
+    }
     buffer.writeln("import '${descriptor.runtimeImport}';");
     for (final import in descriptor.imports) {
       buffer.writeln("import '$import';");
     }
     buffer.writeln();
     buffer.writeln(
-      'class ${descriptor.adapterClassName} extends ViewModelAdapter<${descriptor.className}> {',
+      'class ${descriptor.adapterClassName} extends BindingAdapter<${descriptor.className}> {',
     );
-    buffer.writeln(
-      '  ${descriptor.adapterClassName}(${descriptor.className} vm) : super(vm);',
-    );
+    buffer.writeln('  const ${descriptor.adapterClassName}();');
     buffer.writeln();
     final dataType = descriptor.dataType ?? descriptor.className;
     final signature = _computeSignature(descriptor);
@@ -43,14 +43,16 @@ class ViewModelAdapterGenerator {
 
     if (descriptor.listenables.isNotEmpty) {
       buffer.writeln('@override');
-      buffer.writeln('ValueListenable<T> listenable<T>(String path) {');
+      buffer.writeln(
+          'ValueListenable<T>? bindingListenable<T>(${descriptor.className} vm, String path) {');
       buffer.writeln('  switch (path) {');
       for (final listenable in descriptor.listenables) {
         buffer.writeln(
-          "    case '${listenable.path}': return ${_cast(listenable.expression, 'ValueListenable<${listenable.valueType}>')} as ValueListenable<T>;",
+          "    case '${listenable.path}': return ${listenable.expression} as ValueListenable<T>;",
         );
       }
-      buffer.writeln('    default: return super.listenable<T>(path);');
+      buffer.writeln(
+          '    default: return super.bindingListenable<T>(vm, path);');
       buffer.writeln('  }');
       buffer.writeln('}');
       buffer.writeln();
@@ -60,14 +62,14 @@ class ViewModelAdapterGenerator {
         descriptor.values.where((value) => value.getterExpression.isNotEmpty);
     if (valueGetters.isNotEmpty) {
       buffer.writeln('@override');
-      buffer.writeln('${_type('T')} getValue<T>(String path) {');
+      buffer.writeln('T? getValue<T>(${descriptor.className} vm, String path) {');
       buffer.writeln('  switch (path) {');
       for (final value in valueGetters) {
         buffer.writeln(
-          "    case '${value.path}': return ${_cast(value.getterExpression, value.valueType)} as T;",
+          "    case '${value.path}': return ${value.getterExpression} as T?;",
         );
       }
-      buffer.writeln('    default: return super.getValue<T>(path);');
+      buffer.writeln('    default: return super.getValue<T>(vm, path);');
       buffer.writeln('  }');
       buffer.writeln('}');
       buffer.writeln();
@@ -76,7 +78,8 @@ class ViewModelAdapterGenerator {
     final setters = descriptor.values.where((value) => value.hasSetter);
     if (setters.isNotEmpty) {
       buffer.writeln('@override');
-      buffer.writeln('void setValue<T>(String path, T value) {');
+      buffer.writeln(
+          'void setValue<T>(${descriptor.className} vm, String path, T value) {');
       buffer.writeln('  switch (path) {');
       for (final value in setters) {
         buffer.writeln(
@@ -84,37 +87,57 @@ class ViewModelAdapterGenerator {
         );
       }
       buffer.writeln('    default:');
-      buffer.writeln('      super.setValue<T>(path, value);');
+      buffer.writeln('      super.setValue<T>(vm, path, value);');
       buffer.writeln('  }');
       buffer.writeln('}');
       buffer.writeln();
     }
 
-    if (descriptor.commands.isNotEmpty) {
+    if (descriptor.commands.isNotEmpty || descriptor.wireCommands.isNotEmpty) {
       buffer.writeln('@override');
-      buffer.writeln('VoidCallback command(String name) {');
+      buffer.writeln(
+          'Command? command(${descriptor.className} vm, String name) {');
       buffer.writeln('  switch (name) {');
       for (final command in descriptor.commands) {
         buffer.writeln(
             "    case '${command.name}': return ${command.expression};");
       }
-      buffer.writeln('    default: return super.command(name);');
+      for (final command in descriptor.wireCommands) {
+        buffer.writeln("    case '${command.name}': return Command.parameterized((parameter) {");
+        buffer.writeln('      final args = _commandArgs(parameter);');
+        buffer.writeln('      final result = Function.apply(vm.${command.name}, args);');
+        buffer.writeln('      if (result is Future<void>) {');
+        buffer.writeln('        return result;');
+        buffer.writeln('      }');
+        buffer.writeln('      if (result is Future) {');
+        buffer.writeln('        return result.then((_) {});');
+        buffer.writeln('      }');
+        buffer.writeln('      return null;');
+        buffer.writeln('    });');
+      }
+      buffer.writeln('    default: return super.command(vm, name);');
       buffer.writeln('  }');
       buffer.writeln('}');
       buffer.writeln();
     }
 
     buffer.writeln('}');
-    return buffer.toString();
-  }
-
-  String _type(String name) => name;
-
-  String _cast(String expression, String type) {
-    if (expression == 'vm.$type') {
-      return expression;
+    if (descriptor.hasWireCommands) {
+      buffer.writeln();
+      buffer.writeln('List<Object?> _commandArgs(dynamic parameter) {');
+      buffer.writeln('  if (parameter == null) {');
+      buffer.writeln('    return const [];');
+      buffer.writeln('  }');
+      buffer.writeln('  if (parameter is List<Object?>) {');
+      buffer.writeln('    return parameter;');
+      buffer.writeln('  }');
+      buffer.writeln('  if (parameter is List) {');
+      buffer.writeln('    return List<Object?>.from(parameter);');
+      buffer.writeln('  }');
+      buffer.writeln('  return <Object?>[parameter];');
+      buffer.writeln('}');
     }
-    return expression;
+    return buffer.toString();
   }
 
   String _computeSignature(ViewModelDescriptor descriptor) {
@@ -127,6 +150,9 @@ class ViewModelAdapterGenerator {
     }
     for (final command in descriptor.commands) {
       fragments.add('C:${command.name}');
+    }
+    for (final command in descriptor.wireCommands) {
+      fragments.add('W:${command.name}');
     }
     fragments.sort();
     final buffer = StringBuffer()

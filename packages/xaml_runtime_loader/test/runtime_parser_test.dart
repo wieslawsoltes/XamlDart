@@ -3,7 +3,7 @@ import 'package:xaml_runtime_loader/xaml_runtime_loader.dart';
 import 'package:dart2xaml/dart2xaml.dart';
 
 const _registryJson =
-    '{"widgets":[{"tag":"Page","class":"FxPage","import":"package:xaml_runtime/runtime.dart","properties":{"child":{"name":"child","type":"Widget","isChildProperty":true}}},{"tag":"Text","class":"Text","import":"package:flutter/widgets.dart","properties":{"data":{"name":"data","type":"String","required":true}}},{"tag":"Column","class":"Column","import":"package:flutter/widgets.dart","properties":{"children":{"name":"children","type":"List<Widget>","isList":true}}},{"tag":"Row","class":"Row","import":"package:flutter/widgets.dart","properties":{"children":{"name":"children","type":"List<Widget>","isList":true}}},{"tag":"ElevatedButton","class":"ElevatedButton","import":"package:flutter/material.dart","properties":{"onPressed":{"name":"onPressed","type":"VoidCallback"},"child":{"name":"child","type":"Widget","isChildProperty":true}}}]}';
+    '{"namespaces":[{"prefix":"","uri":"urn:flutter","package":"package:flutter/widgets.dart"}],"widgets":[{"tag":"Page","class":"FxPage","import":"package:xaml_runtime/runtime.dart","properties":{"child":{"name":"child","type":"Widget","isChildProperty":true}}},{"tag":"Text","class":"Text","import":"package:flutter/widgets.dart","properties":{"data":{"name":"data","type":"String","required":true}}},{"tag":"Column","class":"Column","import":"package:flutter/widgets.dart","properties":{"children":{"name":"children","type":"List<Widget>","isList":true}}},{"tag":"Row","class":"Row","import":"package:flutter/widgets.dart","properties":{"children":{"name":"children","type":"List<Widget>","isList":true}}},{"tag":"ElevatedButton","class":"ElevatedButton","import":"package:flutter/material.dart","properties":{"onPressed":{"name":"onPressed","type":"VoidCallback"},"child":{"name":"child","type":"Widget","isChildProperty":true}}}]}';
 
 void main() {
   test('parses directive nodes', () {
@@ -15,7 +15,7 @@ void main() {
     <Text data="{bind path=count}">
       <x:VisualStates initial="normal">
         <x:VisualState name="normal">
-          <x:Setter property="style" value="{val TextStyle(color: Colors.black)}" />
+          <x:Setter property="data" value="normal" />
         </x:VisualState>
       </x:VisualStates>
       <x:Triggers>
@@ -33,15 +33,11 @@ void main() {
     final columnElement = root.children.single.element;
     expect(columnElement.directiveChildren, isEmpty);
     final textElem = columnElement.children.single.element;
-    expect(textElem.directiveChildren.length, 2);
-    final visualStates = textElem.directiveChildren.first;
-    expect(visualStates.name, 'VisualStates');
-    expect(visualStates.directiveChildren.first.name, 'VisualState');
-    final trigger = textElem.directiveChildren[1];
-    expect(trigger.name, 'Triggers');
-    expect(
-        trigger.directiveChildren.first.elementChildren.first.metadata.tagName,
-        'Text');
+    expect(textElem.directiveChildren, isEmpty);
+    final visualState = textElem.visualState;
+    expect(visualState, isNotNull);
+    expect(visualState!.states, hasLength(1));
+    expect(visualState.triggers, hasLength(1));
   });
 
   test('routes children to slots and property elements', () {
@@ -76,5 +72,67 @@ void main() {
     expect(rowRoot.children.length, 2);
     expect(rowRoot.children.every((slot) => slot.propertyName == 'children'),
         isTrue);
+  });
+
+  test('parses resources into runtime entries', () {
+    final registry = WidgetRegistry.fromJson(_registryJson);
+    final parser = RuntimeXamlParser(registry: registry);
+    const xml = '''
+<Page xmlns="urn:flutter" xmlns:x="urn:fx">
+  <x:Resources>
+    <x:Resource key="Greeting" value="Hello" />
+  </x:Resources>
+  <Column />
+</Page>
+''';
+    final document = parser.parse(xml);
+    final resources = document.root.resources;
+    expect(resources, hasLength(1));
+    final entry = resources.first;
+    expect(entry.key, 'Greeting');
+    expect(entry.value, isA<RuntimeLiteralValue>());
+  });
+
+  test('captures attached property elements for alternate owners', () {
+    final registry = WidgetRegistry({
+      'Host': WidgetMetadata(
+        tagName: 'Host',
+        dartClass: 'SizedBox',
+        importUri: 'package:flutter/widgets.dart',
+        properties: const {},
+      ),
+      'Grid': WidgetMetadata(
+        tagName: 'Grid',
+        dartClass: 'Grid',
+        importUri: 'package:flutter/widgets.dart',
+        properties: const {},
+        attachedProperties: const {
+          'RowDefinitions': PropertyMetadata(
+            name: 'rowDefinitions',
+            type: 'List<Object?>',
+            isList: true,
+            isChildProperty: true,
+          ),
+        },
+      ),
+      'RowDefinition': WidgetMetadata(
+        tagName: 'RowDefinition',
+        dartClass: 'SizedBox',
+        importUri: 'package:flutter/widgets.dart',
+        properties: const {},
+      ),
+    });
+    final parser = RuntimeXamlParser(registry: registry);
+    const xml = '''
+<Host xmlns="urn:flutter">
+  <Grid.RowDefinitions>
+    <RowDefinition />
+  </Grid.RowDefinitions>
+</Host>
+''';
+    final document = parser.parse(xml);
+    final attached = document.root.attachedProperties.single;
+    expect(attached.children, hasLength(1));
+    expect(attached.children.first.metadata.tagName, 'RowDefinition');
   });
 }

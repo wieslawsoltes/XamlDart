@@ -43,7 +43,7 @@ class _DemoHostState<TVm extends ChangeNotifier> extends State<DemoHost<TVm>> {
 }
 ```
 
-`BindingScope` stores the VM and adapter inside an `InheritedWidget` so helpers like `xamlBind`, `xamlCommand`, and visual-state triggers can reach them without threading parameters through every builder.
+`BindingScope` stores the VM and adapter inside an `InheritedWidget` so helpers like `xamlBind`, `xamlCommand`, and visual-state triggers can reach them without threading parameters through every builder. It now also subscribes to per-binding `ValueListenables`, so bindings automatically rebuild when adapters expose fine-grained change notifications instead of relying on an entire `ChangeNotifier` tree to flip.
 
 ## Adapters: Generated vs. `BindingProvider`
 
@@ -60,7 +60,8 @@ Whichever path you choose, return `ValueListenables` for properties that need re
 Runtime helpers surface the core markup primitives:
 
 - `xamlBind<T>(context, vm, 'path')` – resolves `{bind path=...}` expressions using the current `BindingScope`.
-- `xamlCommand(context, vm, 'name')` – retrieves a `Command` object (see below) for `{wire command=...}` semantics.
+- `xamlUpdateBinding(context, vm, request, value)` – pushes values back into the VM via `BindingAdapter.setValue` for two-way/`oneWayToSource` scenarios.
+- `xamlCommand(context, vm, 'name')` – retrieves a `Command` object (see below) for `{wire ...}` semantics.
 - `xamlResource(context, 'Key', dynamic: true?)` – powers `{res key=...}` lookups inside the nearest `ResourceScope`.
 
 Template-specific helpers such as `XamlTemplateBuilder` and `TemplateEmissionContext` ensure `item`/`index` aliases survive through generated closures.
@@ -86,20 +87,20 @@ CommandBuilder(
 );
 ```
 
-`xamlCommand` fetches the same object when `{wire}` markup references it, and `CommandBuilder` gives you an easy way to mirror enable/disable state inside custom widgets.
+`xamlCommand` fetches the same object when `{wire}` markup references it, and `CommandBuilder` gives you an easy way to mirror enable/disable state inside custom widgets. Generated adapters now synthesize commands for `{wire method=...}` usage, so compile-time widgets and runtime-loaded trees resolve the same `Command` instances regardless of whether the ViewModel exposes dedicated command properties.
 
 ## Resources
 
-Wrap any subtree needing `{StaticResource}` support with `ResourceScope`:
+Wrap any subtree needing `{StaticResource}` or `{DynamicResource}` support with `ResourceScope`:
 
 ```dart
 ResourceScope(
   dictionary: myDictionary,
-  child: buildCounter(context, vm),
+  child: UiCounterPage(vm: vm),
 );
 ```
 
-`ResourceDictionary` is just a `ChangeNotifier` with `set`/`get`. Updating a `DynamicResource` key triggers rebuilds of every dependent generated widget.
+`ResourceDictionary` chains itself to ancestor scopes automatically, so lookups can flow through page/app-level dictionaries without extra plumbing. Use `xamlResource(context, 'Key')` for static lookups or pass `dynamic: true` when the widget should rebuild as values change. When a key is missing, the runtime falls back to `Theme.of(context)` and registered ThemeExtensions (types can implement `ResourceValueProvider` for nested keys), which unlocks references like `{res key=Theme.textTheme.titleLarge}`.
 
 ## Control Flow & Templates
 

@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
-import 'package:dart2xaml/dart2xaml.dart';
+import 'package:dart2xaml/dart2xaml.dart' as compiler;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:xaml_runtime/runtime.dart';
 
@@ -16,10 +17,15 @@ class RuntimeWidgetFactory<TVm extends Object> {
     RuntimeXamlElement element,
     BuildContext buildContext,
     TVm vm,
-    ViewModelAdapter<TVm> adapter, {
+    BindingAdapter<TVm> adapter, {
     _TemplateScope? scope,
+    Map<String, Object?>? inheritedResources,
   }) {
-    final builder = builders[element.metadata.tagName];
+    final key = compiler.WidgetRegistry.qualifiedName(
+      element.namespace,
+      element.metadata.tagName,
+    );
+    final builder = builders[key];
     if (builder == null) {
       return const SizedBox.shrink();
     }
@@ -30,9 +36,208 @@ class RuntimeWidgetFactory<TVm extends Object> {
       factory: this,
       scope: scope,
       buildContext: buildContext,
+      localResources: inheritedResources,
     );
-    final widget = builder(context);
-    return _wrapDirectives(context, widget);
+    final resourceState = _prepareResources(context);
+    var widget = _buildWithVisualStates(resourceState.context, builder);
+    if (resourceState.dictionary != null) {
+      widget = ResourceScope(
+        dictionary: resourceState.dictionary!,
+        child: widget,
+      );
+    }
+    return _wrapDirectives(resourceState.context, widget);
+  }
+
+  Widget _buildWithVisualStates(
+    _RuntimeBuildContext<TVm> context,
+    RuntimeWidgetBuilder builder,
+  ) {
+    final manager = context.element.visualState;
+    if (manager == null || manager.states.isEmpty) {
+      return builder(context);
+    }
+    final resolvedDefaultDuration = manager.defaultDuration == null
+        ? null
+        : resolveValue<Duration>(manager.defaultDuration!, context);
+    final resolvedDefaultCurve = manager.defaultCurve == null
+        ? null
+        : resolveValue<Curve>(manager.defaultCurve!, context);
+    final initialOverrides = _initialVisualOverrides(context, manager);
+    return VisualStateBuilder(
+      states: _buildVisualStates(context, manager),
+      triggers: _buildVisualStateTriggers(context, manager),
+      stateListenable: _resolveStateListenable(context, manager),
+      initialState: manager.initialState,
+      defaultDuration:
+          resolvedDefaultDuration ?? const Duration(milliseconds: 200),
+      defaultCurve: resolvedDefaultCurve ?? Curves.linear,
+      builder: (innerContext, values) {
+        final overrides = values.toMap();
+        Map<String, dynamic>? merged;
+        if (overrides.isEmpty) {
+          merged = initialOverrides;
+        } else if (initialOverrides == null) {
+          merged = overrides;
+        } else {
+          merged = {...initialOverrides, ...overrides};
+        }
+        final scopedContext =
+            merged == null ? context : context.withVisualStateOverrides(merged);
+        return builder(scopedContext);
+      },
+    );
+  }
+
+  List<VisualState> _buildVisualStates(
+    _RuntimeBuildContext<TVm> context,
+    RuntimeVisualStateManager manager,
+  ) {
+    final states = <VisualState>[];
+    for (final state in manager.states) {
+      final properties = <VisualStateProperty>[];
+      for (final setter in state.setters) {
+        final resolved = resolveValue<Object?>(setter.value, context);
+        properties.add(
+          VisualStateProperty(
+            name: setter.propertyName,
+            value: resolved,
+          ),
+        );
+      }
+      final duration = state.duration == null
+          ? null
+          : resolveValue<Duration>(state.duration!, context);
+      final curve = state.curve == null
+          ? null
+          : resolveValue<Curve>(state.curve!, context);
+      states.add(
+        VisualState(
+          name: state.name,
+          duration: duration,
+          curve: curve ?? Curves.linear,
+          properties: properties,
+        ),
+      );
+    }
+    return states;
+  }
+
+  List<VisualStateTriggerBase> _buildVisualStateTriggers(
+    _RuntimeBuildContext<TVm> context,
+    RuntimeVisualStateManager manager,
+  ) {
+    final triggers = <VisualStateTriggerBase>[];
+    for (final trigger in manager.triggers) {
+      final request = _bindingRequestFromExpression(trigger.binding);
+      final listenable = _resolveTriggerListenable(context, request);
+      if (listenable == null) {
+        continue;
+      }
+      final equalsValue = trigger.equals == null
+          ? null
+          : resolveValue<Object?>(trigger.equals!, context);
+      triggers.add(
+        VisualStateTrigger<dynamic>(
+          stateName: trigger.stateName,
+          listenable: listenable,
+          equals: equalsValue,
+          predicate: trigger.negate
+              ? (value) => value is bool ? !value : value == null
+              : null,
+        ),
+      );
+    }
+    return triggers;
+  }
+
+  ValueListenable<dynamic>? _resolveTriggerListenable(
+    _RuntimeBuildContext<TVm> context,
+    BindingRequest request,
+  ) {
+    final source = request.source;
+    if (source != null && source.type != BindingSourceType.viewModel) {
+      return null;
+    }
+    return context.adapter.bindingListenable<Object?>(
+      context.vm,
+      request.path,
+    );
+  }
+
+  Map<String, dynamic>? _initialVisualOverrides(
+    _RuntimeBuildContext<TVm> context,
+    RuntimeVisualStateManager manager,
+  ) {
+    final initialName = manager.initialState ?? manager.states.first.name;
+    final state = manager.states
+        .firstWhereOrNull((runtimeState) => runtimeState.name == initialName);
+    if (state == null) {
+      return null;
+    }
+    final overrides = <String, dynamic>{};
+    for (final setter in state.setters) {
+      overrides[setter.propertyName] =
+          resolveValue<Object?>(setter.value, context);
+    }
+    return overrides.isEmpty ? null : overrides;
+  }
+
+  ValueListenable<String?>? _resolveStateListenable(
+    _RuntimeBuildContext<TVm> context,
+    RuntimeVisualStateManager manager,
+  ) {
+    final binding = manager.stateBinding;
+    if (binding == null) {
+      return null;
+    }
+    final request = _bindingRequestFromExpression(binding);
+    return xamlBind<ValueListenable<String?>>(
+      context.buildContext,
+      context.vm,
+      request,
+    );
+  }
+
+  Object? _resolveResourceEntry(
+    _RuntimeBuildContext<TVm> context,
+    RuntimeResourceEntry entry,
+  ) {
+    if (entry.value != null) {
+      return resolveValue<Object?>(entry.value!, context);
+    }
+    if (entry.element != null) {
+      return build(
+        entry.element!,
+        context.buildContext,
+        context.vm,
+        context.adapter,
+        scope: context.scope,
+        inheritedResources: context.localResources,
+      );
+    }
+    return null;
+  }
+
+  _ResourceBuildState<TVm> _prepareResources(
+    _RuntimeBuildContext<TVm> context,
+  ) {
+    final entries = context.element.resources;
+    if (entries.isEmpty) {
+      return _ResourceBuildState(context: context);
+    }
+    final values = <String, Object?>{};
+    for (final entry in entries) {
+      final evaluationContext = context.withLocalResources(values);
+      values[entry.key] = _resolveResourceEntry(evaluationContext, entry);
+    }
+    final dictionary = ResourceDictionary();
+    values.forEach(dictionary.set);
+    final scopedContext = context.withLocalResources(values);
+    return _ResourceBuildState(
+      context: scopedContext,
+      dictionary: dictionary,
+    );
   }
 
   Widget _wrapDirectives(
@@ -40,28 +245,50 @@ class RuntimeWidgetFactory<TVm extends Object> {
     Widget child,
   ) {
     Widget result = child;
-    for (final directive in context.element.directiveChildren) {
+    final directives = context.element.directiveChildren;
+    for (var i = 0; i < directives.length; i++) {
+      final directive = directives[i];
       switch (directive.name) {
         case 'If':
-          final testPath = _bindingPath(directive.properties['test']);
-          final testValue = testPath != null
-              ? context.adapter.getValue<bool>(testPath)
+          final request = _parseDirectiveBinding(directive.properties['test']);
+          final testValue = request != null
+              ? xamlBind<bool?>(
+                    context.buildContext,
+                    context.vm,
+                    request,
+                  ) ??
+                  false
               : false;
-          final directiveChild = directive.elementChildren.isNotEmpty
-              ? build(
-                  directive.elementChildren.first,
-                  context.buildContext,
-                  context.vm,
-                  context.adapter,
-                  scope: context.scope,
-                )
-              : const SizedBox.shrink();
-          result = XamlIf(test: testValue ?? false, child: directiveChild);
+          final directiveChild = _buildDirectiveChild(
+            context,
+            directive.elementChildren.firstOrNull,
+          );
+          Widget? elseChild;
+          if (i + 1 < directives.length &&
+              directives[i + 1].name == 'Else') {
+            elseChild = _buildDirectiveChild(
+              context,
+              directives[i + 1].elementChildren.firstOrNull,
+            );
+            i++;
+          }
+          result = XamlIf(
+            test: testValue,
+            child: directiveChild ?? const SizedBox.shrink(),
+            elseChild: elseChild,
+          );
           break;
+        case 'Else':
+          throw ArgumentError('x:Else must follow an x:If directive.');
         case 'For':
-          final itemsPath = _bindingPath(directive.properties['items']);
-          final items = itemsPath != null
-              ? context.adapter.getValue<Iterable<dynamic>>(itemsPath) ??
+          final itemsRequest =
+              _parseDirectiveBinding(directive.properties['items']);
+          final items = itemsRequest != null
+              ? xamlBind<Iterable<dynamic>?>(
+                    context.buildContext,
+                    context.vm,
+                    itemsRequest,
+                  ) ??
                   const []
               : const <dynamic>[];
           final alias = directive.properties['as'] ?? 'item';
@@ -97,19 +324,42 @@ class RuntimeWidgetFactory<TVm extends Object> {
     return result;
   }
 
+  Widget? _buildDirectiveChild(
+    _RuntimeBuildContext<TVm> context,
+    RuntimeXamlElement? element,
+  ) {
+    if (element == null) {
+      return null;
+    }
+    return build(
+      element,
+      context.buildContext,
+      context.vm,
+      context.adapter,
+      scope: context.scope,
+      inheritedResources: context.localResources,
+    );
+  }
+
   T? resolveValue<T>(
     RuntimePropertyValue value,
     _RuntimeBuildContext<TVm> context,
   ) {
     if (value is RuntimeBindingValue) {
-      final path = value.binding.path;
-      final scoped = context.scope?.resolveBinding<T>(path);
+      final scoped = context.scope?.resolveBinding<T>(value.binding.path);
       if (scoped != null) {
         return scoped;
       }
-      return context.adapter.getValue<T>(path);
+      return xamlBind<T?>(
+        context.buildContext,
+        context.vm,
+        _bindingRequestFromExpression(value.binding),
+      ) as T?;
     }
     if (value is RuntimeResourceValue) {
+      if (context.hasLocalResource(value.key)) {
+        return context.localResourceValue(value.key) as T?;
+      }
       return xamlResource<T>(
         context.buildContext,
         value.key,
@@ -117,27 +367,21 @@ class RuntimeWidgetFactory<TVm extends Object> {
       );
     }
     if (value is RuntimeWireValue) {
-      final callback = context.adapter.command(value.methodName);
-      if (value.arguments.isEmpty) {
-        return callback as T?;
-      }
-      return (() {
-        callback();
-      }) as T?;
+      final command = xamlCommand(
+        context.buildContext,
+        context.vm,
+        value.methodName,
+      );
+      final parameter =
+          value.arguments.isEmpty ? null : List<Object?>.from(value.arguments);
+      return command.asCallback(parameter) as T?;
     }
     if (value is RuntimeLiteralValue) {
-      return value.expression as T;
+      return value.value as T?;
     }
     return null;
   }
 
-  String? _bindingPath(String? raw) {
-    if (raw == null) {
-      return null;
-    }
-    final match = RegExp(r'path=([^\s}]+)').firstMatch(raw);
-    return match?.group(1);
-  }
 }
 
 abstract class RuntimeBuildContext {
@@ -152,6 +396,16 @@ abstract class RuntimeBuildContext {
   T requireValue<T>(String propertyName);
 }
 
+class _ResourceBuildState<TVm extends Object> {
+  _ResourceBuildState({
+    required this.context,
+    this.dictionary,
+  });
+
+  final _RuntimeBuildContext<TVm> context;
+  final ResourceDictionary? dictionary;
+}
+
 class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
   _RuntimeBuildContext({
     required this.element,
@@ -160,14 +414,56 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
     required this.factory,
     required this.buildContext,
     this.scope,
-  });
+    Map<String, dynamic>? visualStateOverrides,
+    Map<String, Object?>? localResources,
+  })  : _visualStateOverrides = visualStateOverrides,
+        _localResources = localResources;
 
   final RuntimeXamlElement element;
   final TVm vm;
-  final ViewModelAdapter<TVm> adapter;
+  final BindingAdapter<TVm> adapter;
   final RuntimeWidgetFactory<TVm> factory;
   final BuildContext buildContext;
   final _TemplateScope? scope;
+  final Map<String, dynamic>? _visualStateOverrides;
+  final Map<String, Object?>? _localResources;
+
+  _RuntimeBuildContext<TVm> withVisualStateOverrides(
+    Map<String, dynamic> overrides,
+  ) {
+    return _RuntimeBuildContext<TVm>(
+      element: element,
+      vm: vm,
+      adapter: adapter,
+      factory: factory,
+      buildContext: buildContext,
+      scope: scope,
+      visualStateOverrides: overrides,
+      localResources: _localResources,
+    );
+  }
+
+  _RuntimeBuildContext<TVm> withLocalResources(
+    Map<String, Object?> resources,
+  ) {
+    return _RuntimeBuildContext<TVm>(
+      element: element,
+      vm: vm,
+      adapter: adapter,
+      factory: factory,
+      buildContext: buildContext,
+      scope: scope,
+      visualStateOverrides: _visualStateOverrides,
+      localResources: resources,
+    );
+  }
+
+  Map<String, Object?>? get localResources => _localResources;
+
+  bool hasLocalResource(String key) =>
+      _localResources != null && _localResources!.containsKey(key);
+
+  Object? localResourceValue(String key) => _localResources![key];
 
   @override
   Widget? child(String propertyName) {
@@ -181,6 +477,7 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
       vm,
       adapter,
       scope: scope,
+      inheritedResources: _localResources,
     );
   }
 
@@ -209,6 +506,7 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
             vm,
             adapter,
             scope: scope,
+            inheritedResources: _localResources,
           ),
         )
         .toList();
@@ -216,6 +514,10 @@ class _RuntimeBuildContext<TVm extends Object> implements RuntimeBuildContext {
 
   @override
   T? value<T>(String propertyName) {
+    if (_visualStateOverrides != null &&
+        _visualStateOverrides!.containsKey(propertyName)) {
+      return _visualStateOverrides![propertyName] as T?;
+    }
     final prop = _property(propertyName);
     if (prop == null) {
       return null;
@@ -308,5 +610,132 @@ class _TemplateScope {
       return index as T?;
     }
     return null;
+  }
+}
+
+BindingRequest? _parseDirectiveBinding(String? raw) {
+  if (raw == null) {
+    return null;
+  }
+  final trimmed = raw.trim();
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
+    return null;
+  }
+  final inner = trimmed.substring(1, trimmed.length - 1).trim();
+  final spaceIndex = inner.indexOf(' ');
+  final keyword =
+      (spaceIndex == -1 ? inner : inner.substring(0, spaceIndex)).trim();
+  if (keyword.toLowerCase() != 'bind') {
+    return null;
+  }
+  final argsString =
+      spaceIndex == -1 ? '' : inner.substring(spaceIndex + 1).trim();
+  final args = compiler.parseMarkupExtensionArgs(argsString);
+  final modeValue = args['mode'];
+  final sourceValue = args['source'];
+  return BindingRequest(
+    path: args['path'] ?? '',
+    target: args['target'],
+    converter: args['converter'],
+    converterParameter: args['converterParameter'],
+    mode: BindingMode.values.firstWhereOrNull(
+          (mode) => mode.name.toLowerCase() == (modeValue ?? '').toLowerCase(),
+        ) ??
+        BindingMode.oneWay,
+    source: _parseBindingSourceDescriptor(sourceValue),
+  );
+}
+
+BindingRequest _bindingRequestFromExpression(
+  compiler.BindingExpression expression,
+) {
+  return BindingRequest(
+    path: expression.path,
+    mode: _convertBindingMode(expression.mode),
+    target: expression.target,
+    converter: expression.converter,
+    converterParameter: expression.converterParameter,
+    source: _convertBindingSource(expression.source),
+  );
+}
+
+BindingMode _convertBindingMode(compiler.BindingMode mode) {
+  switch (mode) {
+    case compiler.BindingMode.oneWay:
+      return BindingMode.oneWay;
+    case compiler.BindingMode.twoWay:
+      return BindingMode.twoWay;
+    case compiler.BindingMode.oneTime:
+      return BindingMode.oneTime;
+    case compiler.BindingMode.oneWayToSource:
+      return BindingMode.oneWayToSource;
+  }
+}
+
+BindingSourceDescriptor? _convertBindingSource(
+  compiler.BindingSourceDescriptor? source,
+) {
+  if (source == null) {
+    return null;
+  }
+  switch (source.type) {
+    case compiler.BindingSourceType.viewModel:
+      return const BindingSourceDescriptor.viewModel();
+    case compiler.BindingSourceType.resource:
+      return const BindingSourceDescriptor.resource();
+    case compiler.BindingSourceType.element:
+      final name = source.name;
+      if (name == null || name.isEmpty) {
+        return const BindingSourceDescriptor.viewModel();
+      }
+      return BindingSourceDescriptor.element(name);
+    case compiler.BindingSourceType.template:
+      final name = source.name;
+      if (name == null || name.isEmpty) {
+        return const BindingSourceDescriptor.viewModel();
+      }
+      return BindingSourceDescriptor.template(name);
+  }
+}
+
+BindingSourceDescriptor? _parseBindingSourceDescriptor(String? raw) {
+  if (raw == null) {
+    return null;
+  }
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) {
+    return null;
+  }
+  final normalized = trimmed.toLowerCase();
+  final separatorIndex =
+      normalized.indexOf('=') != -1 ? normalized.indexOf('=') : normalized.indexOf(':');
+  if (separatorIndex != -1) {
+    final kind = normalized.substring(0, separatorIndex).trim();
+    final name = trimmed.substring(separatorIndex + 1).trim();
+    return _bindingSourceFromKind(kind, name);
+  }
+  return _bindingSourceFromKind(normalized, null);
+}
+
+BindingSourceDescriptor? _bindingSourceFromKind(String kind, String? name) {
+  switch (kind) {
+    case 'resource':
+      return const BindingSourceDescriptor.resource();
+    case 'viewmodel':
+    case 'vm':
+      return const BindingSourceDescriptor.viewModel();
+    case 'element':
+    case 'elementname':
+      if (name == null || name.isEmpty) {
+        return null;
+      }
+      return BindingSourceDescriptor.element(name);
+    case 'template':
+      if (name == null || name.isEmpty) {
+        return null;
+      }
+      return BindingSourceDescriptor.template(name);
+    default:
+      return null;
   }
 }

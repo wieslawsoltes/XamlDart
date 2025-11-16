@@ -8,7 +8,7 @@ builders:
   xaml_builder:
     import: "package:dart2xaml/src/builder.dart"
     builder_factories: ["xamlBuilder"]
-    build_extensions: {".xaml": [".xaml.dart"]}
+    build_extensions: {".xaml": [".xaml.dart", ".xaml.adapter.dart"]}
     auto_apply: dependents
     build_to: source
     applies_builders: []

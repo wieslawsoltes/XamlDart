@@ -67,10 +67,47 @@ void main() {
       );
     });
 
+    test('coerces border radius literals', () {
+      final single =
+          coercer.coerce(_prop('BorderRadius'), const LiteralValue('8'));
+      expect(
+        single.expression,
+        'const BorderRadius.all(Radius.circular(8))',
+      );
+      final corners = coercer.coerce(
+        _prop('BorderRadius'),
+        const LiteralValue('1,2,3,4'),
+      );
+      expect(
+        corners.expression,
+        'const BorderRadius.only(topLeft: Radius.circular(1), topRight: Radius.circular(2), bottomRight: Radius.circular(3), bottomLeft: Radius.circular(4))',
+      );
+      expect(single.isConst, isTrue);
+    });
+
+    test('coerces text align literal', () {
+      final result =
+          coercer.coerce(_prop('TextAlign'), const LiteralValue('center'));
+      expect(result.expression, 'TextAlign.center');
+      expect(result.isConst, isTrue);
+    });
+
+    test('coerces floating action button location literals', () {
+      final result = coercer.coerce(
+        _prop('FloatingActionButtonLocation'),
+        const LiteralValue('endFloat'),
+      );
+      expect(
+        result.expression,
+        'FloatingActionButtonLocation.endFloat',
+      );
+      expect(result.isConst, isTrue);
+    });
+
     test('passes expression values', () {
       final result = coercer.coerce(
         _prop('EdgeInsets'),
-        const ExpressionValue(expression: 'EdgeInsets.zero', isConst: true),
+        const ExpressionValue(expression: 'EdgeInsets.zero'),
       );
       expect(result.expression, 'EdgeInsets.zero');
       expect(result.isConst, isTrue);
@@ -89,6 +126,62 @@ void main() {
     test('throws on invalid literal', () {
       expect(
         () => coercer.coerce(_prop('int'), const LiteralValue('abc')),
+        throwsA(isA<ValueCoercionException>()),
+      );
+    });
+
+    test('coerces TextStyle expression into const form', () {
+      final result = coercer.coerce(
+        _prop('TextStyle'),
+        const ExpressionValue(expression: 'TextStyle(fontSize: 32)'),
+      );
+      expect(result.expression, 'const TextStyle(fontSize: 32)');
+      expect(result.isConst, isTrue);
+    });
+
+    test('coerces Color expression referencing palette', () {
+      final result = coercer.coerce(
+        _prop('Color'),
+        const ExpressionValue(expression: 'Colors.green.shade200'),
+      );
+      expect(result.expression, 'Colors.green.shade200');
+      expect(result.isConst, isTrue);
+    });
+
+    test('allows ThemeData expressions but marks non-const', () {
+      final result = coercer.coerce(
+        _prop('ThemeData'),
+        const ExpressionValue(expression: 'ThemeData.light()'),
+      );
+      expect(result.expression, 'ThemeData.light()');
+      expect(result.isConst, isFalse);
+    });
+
+    test('rejects non-const widget expressions by default', () {
+      expect(
+        () => coercer.coerce(
+          _prop('Widget'),
+          const ExpressionValue(expression: 'Text(\'hi\')'),
+        ),
+        throwsA(isA<ValueCoercionException>()),
+      );
+    });
+
+    test('allows Icons expression for IconData', () {
+      final result = coercer.coerce(
+        _prop('IconData'),
+        const ExpressionValue(expression: 'Icons.add'),
+      );
+      expect(result.expression, 'Icons.add');
+      expect(result.isConst, isTrue);
+    });
+
+    test('rejects const BorderRadius.circular expressions', () {
+      expect(
+        () => coercer.coerce(
+          _prop('BorderRadius'),
+          const ExpressionValue(expression: 'const BorderRadius.circular(8)'),
+        ),
         throwsA(isA<ValueCoercionException>()),
       );
     });

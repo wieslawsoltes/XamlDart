@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:xaml_runtime/runtime.dart';
 
+import 'ui/counter.xaml.adapter.dart';
 import 'ui/counter.xaml.dart';
+import 'ui/temperature_converter.xaml.adapter.dart';
 import 'ui/temperature_converter.xaml.dart';
+import 'ui/timer.xaml.adapter.dart';
 import 'ui/timer.xaml.dart';
 import 'viewmodels/counter_vm.dart';
 import 'viewmodels/temperature_converter_vm.dart';
@@ -34,7 +37,8 @@ class DemoListPage extends StatelessWidget {
       pageBuilder: (_) => DemoHost<CounterVM>(
         title: 'Counter',
         createVm: CounterVM.new,
-        builder: buildCounter,
+        adapter: const CounterVMBindingAdapter(),
+        builder: (context, vm) => UiCounterPage(vm: vm),
       ),
     ),
     _DemoEntry(
@@ -43,7 +47,8 @@ class DemoListPage extends StatelessWidget {
       pageBuilder: (_) => DemoHost<TemperatureConverterVM>(
         title: 'Temperature Converter',
         createVm: TemperatureConverterVM.new,
-        builder: buildTemperatureConverter,
+        adapter: const TemperatureConverterVMBindingAdapter(),
+        builder: (context, vm) => UiTemperatureConverterPage(vm: vm),
       ),
     ),
     _DemoEntry(
@@ -52,7 +57,8 @@ class DemoListPage extends StatelessWidget {
       pageBuilder: (_) => DemoHost<TimerVM>(
         title: 'Timer',
         createVm: TimerVM.new,
-        builder: buildTimer,
+        adapter: const TimerVMBindingAdapter(),
+        builder: (context, vm) => UiTimerPage(vm: vm),
       ),
     ),
     _DemoEntry(
@@ -103,12 +109,14 @@ class DemoHost<TVm extends ChangeNotifier> extends StatefulWidget {
   const DemoHost({
     required this.title,
     required this.createVm,
+    required this.adapter,
     required this.builder,
     super.key,
   });
 
   final String title;
   final TVm Function() createVm;
+  final BindingAdapter<TVm> adapter;
   final Widget Function(BuildContext context, TVm vm) builder;
 
   @override
@@ -126,9 +134,9 @@ class _DemoHostState<TVm extends ChangeNotifier> extends State<DemoHost<TVm>> {
 
   @override
   Widget build(BuildContext context) {
-    return BindingScope<BindingProvider>(
-      vm: vm as BindingProvider,
-      adapter: BindingProviderAdapter<BindingProvider>(),
+    return BindingScope<TVm>(
+      vm: vm,
+      adapter: widget.adapter,
       child: Scaffold(
         appBar: AppBar(title: Text(widget.title)),
         body: Builder(

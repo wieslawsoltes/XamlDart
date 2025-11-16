@@ -7,6 +7,13 @@ import 'package:test/test.dart';
 
 const _registryJson = '''
 {
+  "namespaces": [
+    {
+      "prefix": "",
+      "uri": "urn:flutter",
+      "package": "package:flutter/widgets.dart"
+    }
+  ],
   "widgets": [
     {
       "tag": "Column",
@@ -46,6 +53,31 @@ void main() {
         'a|lib/sample.xaml.dart': predicate<List<int>>(
           (bytes) => utf8.decode(bytes).contains('Widget buildSample'),
           'contains generated widget builder',
+        ),
+      },
+    );
+  });
+
+  test('xaml builder emits adapter when x:DataType and bindings exist', () async {
+    final builder = xamlBuilder(
+      BuilderOptions({'registry': 'assets/registry/flutter_core.json'}),
+    );
+
+    await testBuilder(
+      builder,
+      {
+        'a|lib/sample.xaml': '''
+<Column xmlns="urn:flutter" xmlns:x="urn:fx" x:DataType="package:a/vm.dart#CounterVM">
+  <Text data="{bind path=count}" />
+</Column>
+''',
+        'a|assets/registry/flutter_core.json': _registryJson,
+      },
+      outputs: {
+        'a|lib/sample.xaml.dart': anything,
+        'a|lib/sample.xaml.adapter.dart': predicate<List<int>>(
+          (bytes) => utf8.decode(bytes).contains('class CounterVMBindingAdapter'),
+          'contains generated adapter class',
         ),
       },
     );

@@ -19,6 +19,30 @@ class BindingAnalysisException implements Exception {
 }
 
 /// Holds the analysis result for a widget element.
+class AnalyzedDocument {
+  const AnalyzedDocument({
+    required this.root,
+    this.className,
+    this.dataType,
+    this.bindings = const [],
+  });
+
+  final AnalyzedElement root;
+  final String? className;
+  final DirectiveTypeReference? dataType;
+  final List<BindingUsage> bindings;
+}
+
+class DirectiveTypeReference {
+  const DirectiveTypeReference({
+    required this.typeName,
+    this.importUri,
+  });
+
+  final String typeName;
+  final String? importUri;
+}
+
 class AnalyzedElement {
   const AnalyzedElement({
     required this.node,
@@ -26,7 +50,11 @@ class AnalyzedElement {
     required this.properties,
     required this.children,
     this.name,
+    this.key,
+    this.resources = const [],
     this.visualState,
+    this.childProperty,
+    this.attachedProperties = const [],
   });
 
   final ElementNode node;
@@ -34,7 +62,11 @@ class AnalyzedElement {
   final List<AnalyzedProperty> properties;
   final List<AnalyzedElement> children;
   final String? name;
+  final String? key;
+  final List<ResourceAssignment> resources;
   final VisualStateManagerDescription? visualState;
+  final PropertyMetadata? childProperty;
+  final List<AttachedPropertyAssignment> attachedProperties;
 }
 
 class AnalyzedProperty {
@@ -111,6 +143,28 @@ class ElementPropertyValue extends PropertyValueDescription {
   final AnalyzedElement element;
 }
 
+class ElementListPropertyValue extends PropertyValueDescription {
+  const ElementListPropertyValue(this.elements);
+
+  final List<AnalyzedElement> elements;
+}
+
+class AttachedPropertyAssignment {
+  const AttachedPropertyAssignment({
+    required this.owner,
+    required this.ownerNamespaceUri,
+    required this.metadata,
+    required this.value,
+    required this.location,
+  });
+
+  final WidgetMetadata owner;
+  final String ownerNamespaceUri;
+  final PropertyMetadata metadata;
+  final PropertyValueDescription value;
+  final XamlLocation location;
+}
+
 enum TemplateBindingKind { item, indexValue }
 
 class TemplateBindingValue extends PropertyValueDescription {
@@ -128,11 +182,49 @@ class TemplatePropertyValue extends PropertyValueDescription {
     required this.template,
     this.itemAlias,
     this.indexAlias,
+    this.signature = const TemplateSignature(),
   });
 
   final AnalyzedElement template;
   final String? itemAlias;
   final String? indexAlias;
+  final TemplateSignature signature;
+}
+
+class TemplateSignature {
+  const TemplateSignature({
+    this.requiresContext = true,
+    this.requiresItem = true,
+    this.requiresIndex = true,
+    this.contextType = 'BuildContext',
+    this.itemType = 'dynamic',
+    this.indexType = 'int',
+    this.wrapperClass,
+    this.isConstWrapper = false,
+  });
+
+  final bool requiresContext;
+  final bool requiresItem;
+  final bool requiresIndex;
+  final String contextType;
+  final String itemType;
+  final String indexType;
+  final String? wrapperClass;
+  final bool isConstWrapper;
+}
+
+class ResourceAssignment {
+  const ResourceAssignment({
+    required this.key,
+    required this.value,
+    this.isDynamic = false,
+    this.location = XamlLocation.unknown,
+  });
+
+  final String key;
+  final PropertyValueDescription value;
+  final bool isDynamic;
+  final XamlLocation location;
 }
 
 /// Converts parsed AST nodes into binding descriptors backed by metadata.
@@ -145,13 +237,25 @@ class BindingAnalyzer {
   final WidgetRegistry registry;
   final PropertyValueCoercer coercer;
 
-  AnalyzedElement analyze(XamlDocument document) {
-    return _analyzeElement(document.root, templateContext: null);
+  AnalyzedDocument analyze(XamlDocument document) {
+    final analyzedRoot = _analyzeElement(document.root, templateContext: null);
+    final root = document.root;
+    final className = _directiveLiteral(root, 'Class');
+    final dataType = _parseTypeReference(_directiveLiteral(root, 'DataType'));
+    final bindingUsages = <BindingUsage>[];
+    _collectBindingUsage(analyzedRoot, bindingUsages);
+    return AnalyzedDocument(
+      root: analyzedRoot,
+      className: className,
+      dataType: dataType,
+      bindings: List<BindingUsage>.unmodifiable(bindingUsages),
+    );
   }
 
   AnalyzedElement _analyzeElement(
     ElementNode node, {
     TemplateContext? templateContext,
+    ElementNode? elseNode,
   }) {
     if (node.isDirective && node.name == 'If') {
       final propertyNode = node.properties.firstWhere(
@@ -187,6 +291,11 @@ class BindingAnalyzer {
             type: 'Widget',
             isChildProperty: true,
           ),
+          'elseChild': PropertyMetadata(
+            name: 'elseChild',
+            type: 'Widget',
+            isChildProperty: true,
+          ),
         },
       );
       final childProperty = widgetMetadata.properties['child'];
@@ -194,6 +303,14 @@ class BindingAnalyzer {
           analyzedChildren.isNotEmpty && childProperty != null
               ? ElementPropertyValue(analyzedChildren.first)
               : null;
+      final elseChildNode =
+          elseNode?.children.whereType<ElementNode>().firstOrNull;
+      final elseProperty = widgetMetadata.properties['elseChild'];
+      final elsePropertyValue = elseChildNode == null || elseProperty == null
+          ? null
+          : ElementPropertyValue(
+              _analyzeElement(elseChildNode, templateContext: templateContext),
+            );
       return AnalyzedElement(
         node: node,
         metadata: widgetMetadata,
@@ -209,12 +326,21 @@ class BindingAnalyzer {
               value: childPropertyValue,
               location: childElements.first.location,
             ),
+          if (elseProperty != null && elsePropertyValue != null)
+            AnalyzedProperty(
+              metadata: elseProperty,
+              value: elsePropertyValue,
+              location: elseChildNode?.location ?? node.location,
+            ),
         ],
         children: const [],
         name: node.directives
             .where((directive) => directive.name == 'Name')
             .map((directive) => (directive.value as LiteralValue).text)
             .firstOrNull,
+        key: _directiveLiteral(node, 'Key'),
+        resources: const [],
+        childProperty: null,
       );
     }
     if (node.isDirective && node.name == 'For') {
@@ -240,7 +366,7 @@ class BindingAnalyzer {
           'items': PropertyMetadata(name: 'items', type: 'Iterable<dynamic>'),
           'builder': PropertyMetadata(
             name: 'builder',
-            type: 'Widget',
+            type: 'XamlTemplateBuilder<dynamic>',
             isChildProperty: false,
           ),
         },
@@ -257,10 +383,13 @@ class BindingAnalyzer {
             indexAlias: indexAlias ?? 'index',
           ),
         );
+        final signature = _templateSignatureForType(builderProperty.type) ??
+            const TemplateSignature();
         builderValue = TemplatePropertyValue(
           template: templateElement,
           itemAlias: itemAlias ?? 'item',
           indexAlias: indexAlias ?? 'index',
+          signature: signature,
         );
       }
       return AnalyzedElement(
@@ -281,18 +410,22 @@ class BindingAnalyzer {
         ],
         children: const [],
         name: null,
+        key: _directiveLiteral(node, 'Key'),
+        resources: const [],
+        childProperty: null,
       );
     }
-    final widgetMetadata = registry[node.name];
+    final widgetMetadata = registry.lookup(node.namespaceUri, node.name);
     if (widgetMetadata == null) {
       throw BindingAnalysisException(
-        'Unknown widget "${node.name}".',
+        'Unknown widget "${node.qualifiedName}".',
         location: node.location,
       );
     }
 
     ElementNode? visualStatesNode;
     ElementNode? triggersNode;
+    final resources = <ResourceAssignment>[];
     final childElements = <ElementNode>[];
     for (final child in node.children.whereType<ElementNode>()) {
       if (child.isDirective && child.name == 'VisualStates') {
@@ -301,6 +434,10 @@ class BindingAnalyzer {
       }
       if (child.isDirective && child.name == 'Triggers') {
         triggersNode = child;
+        continue;
+      }
+      if (child.isDirective && child.name == 'Resources') {
+        resources.addAll(_parseResources(child, templateContext));
         continue;
       }
       childElements.add(child);
@@ -314,20 +451,44 @@ class BindingAnalyzer {
     );
 
     final properties = <AnalyzedProperty>[];
+    final assignedProperties = <String>{};
+    final attachedProperties = <AttachedPropertyAssignment>[];
+    final assignedAttached = <String>{};
     String? elementName;
+    String? elementKey;
     for (final directive in node.directives) {
       if (directive.name == 'Name' && directive.value is LiteralValue) {
         elementName = (directive.value as LiteralValue).text;
+        continue;
+      }
+      if (directive.name == 'Key' && directive.value is LiteralValue) {
+        elementKey = (directive.value as LiteralValue).text;
       }
     }
     for (final property in node.properties) {
       if (property.name == 'xmlns' || property.name.startsWith('xmlns:')) {
         continue;
       }
+      if (_isAttachedAttribute(property, node)) {
+        final attached = _analyzeAttachedAttribute(
+          property,
+          node,
+          templateContext,
+        );
+        _trackAttachedAssignment(attached, assignedAttached);
+        attachedProperties.add(attached);
+        continue;
+      }
       final metadata = widgetMetadata.properties[property.name];
       if (metadata == null) {
         throw BindingAnalysisException(
           'Widget ${widgetMetadata.tagName} has no property "${property.name}".',
+          location: property.location,
+        );
+      }
+      if (!assignedProperties.add(metadata.name)) {
+        throw BindingAnalysisException(
+          'Property ${metadata.name} is assigned multiple times on ${widgetMetadata.tagName}.',
           location: property.location,
         );
       }
@@ -352,6 +513,17 @@ class BindingAnalyzer {
       );
     }
 
+    properties.addAll(
+      _analyzePropertyElements(
+        node,
+        widgetMetadata,
+        templateContext,
+        assignedProperties,
+        attachedProperties,
+        assignedAttached,
+      ),
+    );
+
     if (visualState != null) {
       for (final entry in visualState.propertyMetadata.entries) {
         final exists =
@@ -372,9 +544,15 @@ class BindingAnalyzer {
       }
     }
 
-    final children = childElements
-        .map((child) => _analyzeElement(child, templateContext: templateContext))
-        .toList();
+    final childProperty = _inferChildProperty(
+      widgetMetadata,
+      childElements,
+      node,
+      assignedProperties,
+    );
+    final children = childProperty == null
+        ? const <AnalyzedElement>[]
+        : _analyzeChildren(childElements, templateContext: templateContext);
 
     return AnalyzedElement(
       node: node,
@@ -382,8 +560,517 @@ class BindingAnalyzer {
       properties: properties,
       children: children,
       name: elementName,
+      key: elementKey,
+      resources: List<ResourceAssignment>.unmodifiable(resources),
       visualState: visualState,
+      childProperty: childProperty,
+      attachedProperties:
+          List<AttachedPropertyAssignment>.unmodifiable(attachedProperties),
     );
+  }
+
+  List<AnalyzedElement> _analyzeChildren(
+    List<ElementNode> nodes, {
+    TemplateContext? templateContext,
+  }) {
+    final results = <AnalyzedElement>[];
+    var index = 0;
+    while (index < nodes.length) {
+      final child = nodes[index];
+      if (child.isDirective && child.name == 'Else') {
+        throw BindingAnalysisException(
+          'x:Else must follow an x:If directive.',
+          location: child.location,
+        );
+      }
+      if (child.isDirective && child.name == 'If') {
+        ElementNode? elseNode;
+        if (index + 1 < nodes.length) {
+          final next = nodes[index + 1];
+          if (next.isDirective && next.name == 'Else') {
+            elseNode = next;
+            index++;
+          }
+        }
+        results.add(
+          _analyzeElement(
+            child,
+            templateContext: templateContext,
+            elseNode: elseNode,
+          ),
+        );
+        index++;
+        continue;
+      }
+      results.add(
+        _analyzeElement(child, templateContext: templateContext),
+      );
+      index++;
+    }
+    return results;
+  }
+
+  List<AnalyzedProperty> _analyzePropertyElements(
+    ElementNode node,
+    WidgetMetadata widgetMetadata,
+    TemplateContext? templateContext,
+    Set<String> assignedProperties,
+    List<AttachedPropertyAssignment> attachedProperties,
+    Set<String> assignedAttached,
+  ) {
+    if (node.propertyElements.isEmpty) {
+      return const [];
+    }
+    final analyzed = <AnalyzedProperty>[];
+    for (final element in node.propertyElements) {
+      if (_isAttachedPropertyElement(element, node)) {
+        final attached = _analyzeAttachedPropertyElement(
+          element,
+          templateContext,
+          node,
+        );
+        _trackAttachedAssignment(attached, assignedAttached);
+        attachedProperties.add(attached);
+        continue;
+      }
+      final metadata = widgetMetadata.properties[element.name];
+      if (metadata == null) {
+        throw BindingAnalysisException(
+          'Widget ${widgetMetadata.tagName} has no property "${element.name}".',
+          location: element.location,
+        );
+      }
+      if (!assignedProperties.add(metadata.name)) {
+        throw BindingAnalysisException(
+          'Property ${metadata.name} is assigned multiple times on ${widgetMetadata.tagName}.',
+          location: element.location,
+        );
+      }
+      final itemAlias = _literalPropertyAttribute(element, 'as');
+      final indexAlias = _literalPropertyAttribute(element, 'index');
+      final value = _valueFromPropertyElement(
+        element,
+        metadata,
+        templateContext,
+        itemAlias: itemAlias,
+        indexAlias: indexAlias,
+      );
+      analyzed.add(
+        AnalyzedProperty(
+          metadata: metadata,
+          value: value,
+          location: element.location,
+        ),
+      );
+    }
+    return analyzed;
+  }
+
+  PropertyValueDescription _valueFromPropertyElement(
+    PropertyElementNode element,
+    PropertyMetadata metadata,
+    TemplateContext? templateContext, {
+    String? itemAlias,
+    String? indexAlias,
+  }) {
+    final valueProp =
+        element.properties.firstWhereOrNull((prop) => prop.name == 'value');
+    if (valueProp != null) {
+      return _describeValue(
+        valueProp.value,
+        metadata,
+        valueProp,
+        templateContext,
+      );
+    }
+    final elementChildren = element.children.whereType<ElementNode>().toList();
+    if (_isListProperty(metadata)) {
+      final analyzedChildren = elementChildren
+          .map(
+            (child) => _analyzeElement(
+              child,
+              templateContext: templateContext,
+            ),
+          )
+          .toList();
+      return ElementListPropertyValue(
+        List<AnalyzedElement>.unmodifiable(analyzedChildren),
+      );
+    }
+    if (elementChildren.isNotEmpty) {
+      final analyzedChild = _analyzeElement(
+        elementChildren.first,
+        templateContext: templateContext,
+      );
+      return _wrapElementForProperty(
+        metadata,
+        analyzedChild,
+        templateContext,
+        itemAlias: itemAlias,
+        indexAlias: indexAlias,
+      );
+    }
+    final textNode = element.children.whereType<TextNode>().firstOrNull;
+    if (textNode != null) {
+      final synthetic = PropertyNode(
+        name: metadata.name,
+        value: LiteralValue(textNode.text),
+        location: textNode.location,
+      );
+      return _describeValue(
+        synthetic.value,
+        metadata,
+        synthetic,
+        templateContext,
+      );
+    }
+    throw BindingAnalysisException(
+      'Property element ${element.ownerName}.${element.name} must specify a value.',
+      location: element.location,
+    );
+  }
+
+  bool _isAttachedAttribute(PropertyNode property, ElementNode node) {
+    if (!property.isAttached) {
+      return false;
+    }
+    final ownerMatches = property.ownerName == node.name;
+    final namespaceMatches = property.ownerNamespaceUri == null ||
+        property.ownerNamespaceUri == node.namespaceUri;
+    return !(ownerMatches && namespaceMatches);
+  }
+
+  AttachedPropertyAssignment _analyzeAttachedAttribute(
+    PropertyNode property,
+    ElementNode node,
+    TemplateContext? templateContext,
+  ) {
+    final namespaceUri = _ownerNamespaceOrFallback(
+      property.ownerNamespaceUri,
+      node,
+    );
+    final owner = _requireAttachedOwner(
+      namespaceUri,
+      property.ownerName ?? '',
+      property.location,
+    );
+    final metadata = owner.attachedProperties[property.name];
+    if (metadata == null) {
+      throw BindingAnalysisException(
+        'Widget ${owner.tagName} has no attached property "${property.name}".',
+        location: property.location,
+      );
+    }
+    final analyzedValue =
+        _describeValue(property.value, metadata, property, templateContext);
+    return AttachedPropertyAssignment(
+      owner: owner,
+      ownerNamespaceUri: namespaceUri,
+      metadata: metadata,
+      value: analyzedValue,
+      location: property.location,
+    );
+  }
+
+  bool _isAttachedPropertyElement(
+    PropertyElementNode element,
+    ElementNode node,
+  ) {
+    final ownerMatches = element.ownerName == node.name;
+    final namespaceMatches = element.namespaceUri.isEmpty ||
+        element.namespaceUri == node.namespaceUri;
+    return !(ownerMatches && namespaceMatches);
+  }
+
+  AttachedPropertyAssignment _analyzeAttachedPropertyElement(
+    PropertyElementNode element,
+    TemplateContext? templateContext,
+    ElementNode node,
+  ) {
+    final namespaceUri = element.namespaceUri.isNotEmpty
+        ? element.namespaceUri
+        : node.namespaceUri;
+    final owner = _requireAttachedOwner(
+      namespaceUri,
+      element.ownerName,
+      element.location,
+    );
+    final metadata = owner.attachedProperties[element.name];
+    if (metadata == null) {
+      throw BindingAnalysisException(
+        'Widget ${owner.tagName} has no attached property "${element.name}".',
+        location: element.location,
+      );
+    }
+    final itemAlias = _literalPropertyAttribute(element, 'as');
+    final indexAlias = _literalPropertyAttribute(element, 'index');
+    final value = _valueFromPropertyElement(
+      element,
+      metadata,
+      templateContext,
+      itemAlias: itemAlias,
+      indexAlias: indexAlias,
+    );
+    return AttachedPropertyAssignment(
+      owner: owner,
+      ownerNamespaceUri: namespaceUri,
+      metadata: metadata,
+      value: value,
+      location: element.location,
+    );
+  }
+
+  void _trackAttachedAssignment(
+    AttachedPropertyAssignment assignment,
+    Set<String> assignedAttached,
+  ) {
+    final key = _attachedPropertyKey(
+      assignment.ownerNamespaceUri,
+      assignment.owner.tagName,
+      assignment.metadata.name,
+    );
+    if (!assignedAttached.add(key)) {
+      throw BindingAnalysisException(
+        'Attached property ${assignment.owner.tagName}.${assignment.metadata.name} is assigned multiple times.',
+        location: assignment.location,
+      );
+    }
+  }
+
+  String _attachedPropertyKey(
+    String namespaceUri,
+    String owner,
+    String propertyName,
+  ) {
+    return '$namespaceUri::$owner::$propertyName';
+  }
+
+  WidgetMetadata _requireAttachedOwner(
+    String namespaceUri,
+    String ownerName,
+    XamlLocation location,
+  ) {
+    final owner = registry.lookup(namespaceUri, ownerName);
+    if (owner != null) {
+      return owner;
+    }
+    final qualified =
+        namespaceUri.isEmpty ? ownerName : '$namespaceUri::$ownerName';
+    throw BindingAnalysisException(
+      'Unknown attached property owner "$qualified".',
+      location: location,
+    );
+  }
+
+  String _ownerNamespaceOrFallback(
+    String? namespaceUri,
+    ElementNode node,
+  ) {
+    if (namespaceUri != null && namespaceUri.isNotEmpty) {
+      return namespaceUri;
+    }
+    return node.namespaceUri;
+  }
+
+  PropertyValueDescription _wrapElementForProperty(
+    PropertyMetadata metadata,
+    AnalyzedElement element,
+    TemplateContext? templateContext, {
+    String? itemAlias,
+    String? indexAlias,
+  }) {
+    final signature = _templateSignatureForType(metadata.type);
+    if (signature != null) {
+      return TemplatePropertyValue(
+        template: element,
+        itemAlias: itemAlias,
+        indexAlias: indexAlias,
+        signature: signature,
+      );
+    }
+    return ElementPropertyValue(element);
+  }
+
+  String? _literalPropertyAttribute(
+    PropertyElementNode node,
+    String name,
+  ) {
+    final property =
+        node.properties.firstWhereOrNull((prop) => prop.name == name);
+    if (property == null) {
+      return null;
+    }
+    final value = property.value;
+    if (value is LiteralValue && value.text.isNotEmpty) {
+      return value.text;
+    }
+    return null;
+  }
+
+  PropertyMetadata? _inferChildProperty(
+    WidgetMetadata widget,
+    List<ElementNode> children,
+    ElementNode node,
+    Set<String> assignedProperties,
+  ) {
+    if (children.isEmpty) {
+      return null;
+    }
+    final candidates =
+        widget.properties.values.where(_isChildPropertyCandidate).toList();
+    if (candidates.isEmpty) {
+      throw BindingAnalysisException(
+        'Widget ${widget.tagName} does not support child elements.',
+        location: children.first.location,
+      );
+    }
+    final listCandidates =
+        candidates.where(_isListProperty).toList(growable: false);
+    final singleCandidates = candidates
+        .where((prop) => !_isListProperty(prop))
+        .toList(growable: false);
+
+    PropertyMetadata? chosen;
+    if (children.length > 1) {
+      chosen = _selectChildProperty(
+        listCandidates,
+        preferList: true,
+      );
+    } else {
+      chosen = _selectChildProperty(singleCandidates);
+      chosen ??= _selectChildProperty(
+        listCandidates,
+        preferList: true,
+      );
+    }
+
+    if (chosen == null) {
+      throw BindingAnalysisException(
+        'Widget ${widget.tagName} has multiple child-slot properties. Use property elements to target them explicitly.',
+        location: children.first.location,
+      );
+    }
+    if (!assignedProperties.add(chosen.name)) {
+      throw BindingAnalysisException(
+        'Property ${chosen.name} is already assigned on ${widget.tagName}.',
+        location: node.location,
+      );
+    }
+    if (!_isListProperty(chosen) && children.length > 1) {
+      throw BindingAnalysisException(
+        'Property ${chosen.name} on ${widget.tagName} accepts only one child element.',
+        location: children[1].location,
+      );
+    }
+    return chosen;
+  }
+
+  PropertyMetadata? _selectChildProperty(
+    List<PropertyMetadata> candidates, {
+    bool preferList = false,
+  }) {
+    if (candidates.isEmpty) {
+      return null;
+    }
+    final preferredNames = preferList ? const ['children'] : const ['child'];
+    for (final name in preferredNames) {
+      final match = candidates.firstWhereOrNull((prop) => prop.name == name);
+      if (match != null) {
+        return match;
+      }
+    }
+    if (candidates.length == 1) {
+      return candidates.first;
+    }
+    return null;
+  }
+
+  bool _isChildPropertyCandidate(PropertyMetadata metadata) {
+    if (metadata.isChildProperty) {
+      return true;
+    }
+    return metadata.name == 'child' || metadata.name == 'children';
+  }
+
+  bool _isListProperty(PropertyMetadata metadata) {
+    if (metadata.isList) {
+      return true;
+    }
+    final normalized = _normalizeType(metadata.type);
+    return normalized.startsWith('List<') || normalized.startsWith('Iterable<');
+  }
+
+  TemplateSignature? _templateSignatureForType(String type) {
+    if (type.isEmpty) {
+      return null;
+    }
+    final normalized = _normalizeType(type);
+    if (normalized.startsWith('WidgetBuilder')) {
+      return const TemplateSignature(
+        requiresContext: true,
+        requiresItem: false,
+        requiresIndex: false,
+        contextType: 'BuildContext',
+      );
+    }
+    if (normalized.startsWith('RuntimeWidgetBuilder')) {
+      return const TemplateSignature(
+        requiresContext: true,
+        requiresItem: false,
+        requiresIndex: false,
+        contextType: 'RuntimeBuildContext',
+      );
+    }
+    if (normalized.startsWith('XamlTemplateBuilder')) {
+      final itemType = _parseGenericType(normalized) ?? 'dynamic';
+      return TemplateSignature(
+        requiresContext: true,
+        requiresItem: true,
+        requiresIndex: true,
+        contextType: 'BuildContext',
+        itemType: itemType,
+        indexType: 'int',
+      );
+    }
+    if (normalized.startsWith('XamlDataTemplate')) {
+      final itemType = _parseGenericType(normalized) ?? 'dynamic';
+      return TemplateSignature(
+        requiresContext: true,
+        requiresItem: true,
+        requiresIndex: true,
+        contextType: 'BuildContext',
+        itemType: itemType,
+        indexType: 'int',
+        wrapperClass: 'XamlDataTemplate<$itemType>',
+        isConstWrapper: true,
+      );
+    }
+    if (normalized.contains('Widget Function(') &&
+        normalized.contains('BuildContext')) {
+      return const TemplateSignature(
+        requiresContext: true,
+        requiresItem: false,
+        requiresIndex: false,
+        contextType: 'BuildContext',
+      );
+    }
+    return null;
+  }
+
+  String _normalizeType(String type) {
+    return type.replaceAll('?', '').trim();
+  }
+
+  String? _parseGenericType(String type) {
+    final start = type.indexOf('<');
+    if (start == -1) {
+      return null;
+    }
+    final end = type.lastIndexOf('>');
+    if (end == -1 || end <= start + 1) {
+      return null;
+    }
+    return type.substring(start + 1, end).trim();
   }
 
   String? _literalAttribute(ElementNode node, String name) {
@@ -397,6 +1084,86 @@ class BindingAnalyzer {
       return value.text;
     }
     return null;
+  }
+
+  List<ResourceAssignment> _parseResources(
+    ElementNode resourcesNode,
+    TemplateContext? templateContext,
+  ) {
+    final assignments = <ResourceAssignment>[];
+    for (final entry in resourcesNode.children.whereType<ElementNode>()) {
+      if (!entry.isDirective || entry.name != 'Resource') {
+        throw BindingAnalysisException(
+          'x:Resources only supports <x:Resource> entries.',
+          location: entry.location,
+        );
+      }
+      final key =
+          _directiveLiteral(entry, 'Key') ?? _literalAttribute(entry, 'key');
+      if (key == null || key.isEmpty) {
+        throw BindingAnalysisException(
+          'x:Resource entries require a key.',
+          location: entry.location,
+        );
+      }
+      final declaredType = _literalAttribute(entry, 'type');
+      final resourceItemAlias = _literalAttribute(entry, 'as');
+      final resourceIndexAlias = _literalAttribute(entry, 'index');
+      final valueProp =
+          entry.properties.firstWhereOrNull((prop) => prop.name == 'value');
+      final metadata = const PropertyMetadata(
+        name: 'value',
+        type: 'Object?',
+        supportsBinding: true,
+      );
+      PropertyValueDescription? value;
+      if (valueProp != null) {
+        value = _describeValue(
+          valueProp.value,
+          metadata,
+          valueProp,
+          templateContext,
+        );
+      } else {
+        final elementChild =
+            entry.children.whereType<ElementNode>().firstOrNull;
+        if (elementChild != null) {
+          value = ElementPropertyValue(
+            _analyzeElement(elementChild, templateContext: templateContext),
+          );
+        }
+      }
+      if (value == null) {
+        throw BindingAnalysisException(
+          'x:Resource "$key" must provide a value.',
+          location: entry.location,
+        );
+      }
+      if (value is ElementPropertyValue &&
+          declaredType != null &&
+          declaredType.isNotEmpty) {
+        final signature = _templateSignatureForType(declaredType);
+        if (signature != null) {
+          value = TemplatePropertyValue(
+            template: value.element,
+            itemAlias: resourceItemAlias,
+            indexAlias: resourceIndexAlias,
+            signature: signature,
+          );
+        }
+      }
+      final mode = _literalAttribute(entry, 'mode');
+      final isDynamic = mode != null && mode.toLowerCase() == 'dynamic';
+      assignments.add(
+        ResourceAssignment(
+          key: key,
+          value: value,
+          isDynamic: isDynamic,
+          location: entry.location,
+        ),
+      );
+    }
+    return assignments;
   }
 
   PropertyValueDescription _describeValue(
@@ -474,6 +1241,38 @@ class BindingAnalyzer {
         matchAlias(context.indexAlias, TemplateBindingKind.indexValue);
   }
 
+  String? _directiveLiteral(ElementNode node, String name) {
+    return node.directives
+        .where((directive) => directive.name == name)
+        .map((directive) => directive.value)
+        .whereType<LiteralValue>()
+        .map((literal) => literal.text)
+        .firstOrNull;
+  }
+
+  DirectiveTypeReference? _parseTypeReference(String? raw) {
+    if (raw == null) {
+      return null;
+    }
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    final separatorIndex = trimmed.indexOf('#');
+    if (separatorIndex == -1) {
+      return DirectiveTypeReference(typeName: trimmed, importUri: null);
+    }
+    final importUri = trimmed.substring(0, separatorIndex).trim();
+    final typeName = trimmed.substring(separatorIndex + 1).trim();
+    if (typeName.isEmpty) {
+      return null;
+    }
+    return DirectiveTypeReference(
+      typeName: typeName,
+      importUri: importUri.isEmpty ? null : importUri,
+    );
+  }
+
   VisualStateManagerDescription? _parseVisualStateManager(
     WidgetMetadata widget,
     ElementNode? visualStatesNode,
@@ -500,7 +1299,8 @@ class BindingAnalyzer {
 
     final states = <VisualStateDefinition>[];
     final propertyMetadata = <String, PropertyMetadata>{};
-    for (final stateNode in visualStatesNode.children.whereType<ElementNode>()) {
+    for (final stateNode
+        in visualStatesNode.children.whereType<ElementNode>()) {
       if (!stateNode.isDirective || stateNode.name != 'VisualState') {
         continue;
       }
@@ -638,8 +1438,7 @@ class BindingAnalyzer {
         location: node.location,
       );
     }
-    final binding =
-        triggerValue?.binding ?? _requireBinding(node, 'binding');
+    final binding = triggerValue?.binding ?? _requireBinding(node, 'binding');
     final equalsValue =
         triggerValue?.equals ?? _findPropertyNode(node, 'equals')?.value;
     final equalsExpression = equalsValue == null
@@ -650,9 +1449,8 @@ class BindingAnalyzer {
     return VisualStateTriggerDescription(
       stateName: state,
       binding: binding,
-      valueType: triggerValue?.valueType ??
-          _literalAttribute(node, 'type') ??
-          'bool',
+      valueType:
+          triggerValue?.valueType ?? _literalAttribute(node, 'type') ?? 'bool',
       equalsExpression: equalsExpression,
       negate: triggerValue?.negate ?? negateAttr ?? false,
     );
@@ -755,6 +1553,136 @@ class BindingAnalyzer {
       location: node.location,
     );
   }
+
+  void _collectBindingUsage(
+    AnalyzedElement element,
+    List<BindingUsage> bindings,
+  ) {
+    for (final property in element.properties) {
+      _collectBindingsFromValue(property.value, property.location, bindings);
+    }
+    for (final child in element.children) {
+      _collectBindingUsage(child, bindings);
+    }
+    for (final resource in element.resources) {
+      _collectBindingsFromValue(resource.value, resource.location, bindings);
+    }
+    final visualState = element.visualState;
+    if (visualState != null) {
+      final stateBinding = visualState.stateBinding;
+      if (stateBinding != null) {
+        bindings.add(
+          BindingUsage(
+            binding: stateBinding.binding,
+            propertyType: stateBinding.valueType,
+            location: element.node.location,
+            resultKind: BindingResultKind.listenable,
+            listenableValueType:
+                _listenableValueType(stateBinding.valueType) ??
+                    stateBinding.valueType,
+          ),
+        );
+      }
+      for (final trigger in visualState.triggers) {
+        bindings.add(
+          BindingUsage(
+            binding: trigger.binding,
+            propertyType: trigger.valueType,
+            location: element.node.location,
+            resultKind: BindingResultKind.listenable,
+            listenableValueType: trigger.valueType,
+          ),
+        );
+      }
+    }
+  }
+
+  void _collectBindingsFromValue(
+    PropertyValueDescription value,
+    XamlLocation location,
+    List<BindingUsage> bindings,
+  ) {
+    if (value is BindingPropertyValue) {
+      final result = _bindingResultForValue(value);
+      bindings.add(
+        BindingUsage(
+          binding: value.binding,
+          propertyType: value.propertyType,
+          location: location,
+          resultKind: result.kind,
+          listenableValueType: result.listenableValueType,
+        ),
+      );
+      return;
+    }
+    if (value is ElementPropertyValue) {
+      _collectBindingUsage(value.element, bindings);
+      return;
+    }
+    if (value is ElementListPropertyValue) {
+      for (final element in value.elements) {
+        _collectBindingUsage(element, bindings);
+      }
+      return;
+    }
+    if (value is TemplatePropertyValue) {
+      _collectBindingUsage(value.template, bindings);
+      return;
+    }
+    if (value is VisualStatePropertyValue) {
+      final fallback = value.fallback;
+      if (fallback != null) {
+        _collectBindingsFromValue(fallback, location, bindings);
+      }
+      return;
+    }
+    if (value is TemplateBindingValue) {
+      return;
+    }
+  }
+
+  _BindingResultDescriptor _bindingResultForValue(
+    BindingPropertyValue value,
+  ) {
+    final listenableType = _listenableValueType(value.propertyType);
+    if (listenableType != null) {
+      return _BindingResultDescriptor(
+        kind: BindingResultKind.listenable,
+        listenableValueType: listenableType,
+      );
+    }
+    if (_isCommandType(value.propertyType)) {
+      return const _BindingResultDescriptor(kind: BindingResultKind.command);
+    }
+    return const _BindingResultDescriptor(kind: BindingResultKind.value);
+  }
+
+  String? _listenableValueType(String propertyType) {
+    final normalized = _stripNullability(propertyType);
+    const prefix = 'ValueListenable<';
+    if (normalized.startsWith(prefix) && normalized.endsWith('>')) {
+      final inner =
+          normalized.substring(prefix.length, normalized.length - 1).trim();
+      return inner.isEmpty ? 'dynamic' : inner;
+    }
+    if (normalized == 'ValueListenable') {
+      return 'dynamic';
+    }
+    return null;
+  }
+
+  bool _isCommandType(String propertyType) {
+    final normalized = _stripNullability(propertyType);
+    return normalized == 'Command' || normalized == 'Command Function';
+  }
+
+  String _stripNullability(String propertyType) {
+    final trimmed = propertyType.trim();
+    if (trimmed.endsWith('?')) {
+      return trimmed.substring(0, trimmed.length - 1).trim();
+    }
+    return trimmed;
+  }
 }
 
 class TemplateContext {
@@ -834,4 +1762,32 @@ class BindingAttributeDescription {
 
   final BindingExpression binding;
   final String valueType;
+}
+
+class BindingUsage {
+  const BindingUsage({
+    required this.binding,
+    required this.propertyType,
+    required this.location,
+    required this.resultKind,
+    this.listenableValueType,
+  });
+
+  final BindingExpression binding;
+  final String propertyType;
+  final XamlLocation location;
+  final BindingResultKind resultKind;
+  final String? listenableValueType;
+}
+
+enum BindingResultKind { value, listenable, command }
+
+class _BindingResultDescriptor {
+  const _BindingResultDescriptor({
+    required this.kind,
+    this.listenableValueType,
+  });
+
+  final BindingResultKind kind;
+  final String? listenableValueType;
 }

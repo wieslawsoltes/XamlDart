@@ -1,4 +1,4 @@
-<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/TimerPage" x:DataType="TimerVM">
+<Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/TimerPage" x:DataType="package:seven_gui_app/viewmodels/timer_vm.dart#TimerVM">
   <Column>
     <Text data="{bind path=elapsedLabel}" />
     <Row>

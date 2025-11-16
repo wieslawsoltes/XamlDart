@@ -1,4 +1,5 @@
-import 'package:dart2xaml/dart2xaml.dart';
+import 'package:dart2xaml/dart2xaml.dart'
+    hide BindingRuntimeException;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xaml_runtime/runtime.dart';
@@ -19,24 +20,27 @@ void main() {
             value: const RuntimeWireValue(methodName: 'tap', arguments: []),
           ),
         ],
+        attachedProperties: const [],
         children: const [],
       );
       final vm = _FakeVm();
-      final adapter = _FakeAdapter(vm);
-      final factory = RuntimeWidgetFactory<_FakeVm>(
-        {
-          'SpyWidget': _buildSpyWidget,
-        },
-      );
+      final adapter = _FakeAdapter();
+      final factory = RuntimeWidgetFactory<_FakeVm>({
+        WidgetRegistry.qualifiedName('urn:test', 'SpyWidget'): _buildSpyWidget,
+      });
 
       await tester.pumpWidget(
         MaterialApp(
-          home: Builder(
-            builder: (context) => factory.build(
-              element,
-              context,
-              vm,
-              adapter,
+          home: BindingScope<_FakeVm>(
+            vm: vm,
+            adapter: adapter,
+            child: Builder(
+              builder: (context) => factory.build(
+                element,
+                context,
+                vm,
+                adapter,
+              ),
             ),
           ),
         ),
@@ -59,27 +63,30 @@ void main() {
             value: const RuntimeResourceValue(key: 'Accent', isDynamic: false),
           ),
         ],
+        attachedProperties: const [],
         children: const [],
       );
       final vm = _FakeVm();
-      final adapter = _FakeAdapter(vm);
-      final factory = RuntimeWidgetFactory<_FakeVm>(
-        {
-          'SpyWidget': _buildSpyWidget,
-        },
-      );
+      final adapter = _FakeAdapter();
+      final factory = RuntimeWidgetFactory<_FakeVm>({
+        WidgetRegistry.qualifiedName('urn:test', 'SpyWidget'): _buildSpyWidget,
+      });
       final dictionary = ResourceDictionary()..set('Accent', Colors.pink);
 
       await tester.pumpWidget(
         MaterialApp(
-          home: ResourceScope(
-            dictionary: dictionary,
-            child: Builder(
-              builder: (context) => factory.build(
-                element,
-                context,
-                vm,
-                adapter,
+          home: BindingScope<_FakeVm>(
+            vm: vm,
+            adapter: adapter,
+            child: ResourceScope(
+              dictionary: dictionary,
+              child: Builder(
+                builder: (context) => factory.build(
+                  element,
+                  context,
+                  vm,
+                  adapter,
+                ),
               ),
             ),
           ),
@@ -115,24 +122,22 @@ Widget _buildSpyWidget(RuntimeBuildContext context) {
 
 class _FakeVm {}
 
-class _FakeAdapter extends ViewModelAdapter<_FakeVm> {
-  _FakeAdapter(_FakeVm vm) : super(vm);
-
+class _FakeAdapter extends BindingAdapter<_FakeVm> {
   int commandInvocations = 0;
 
   @override
-  T getValue<T>(String path) {
+  T? getValue<T>(_FakeVm vm, String path) {
     throw BindingRuntimeException('No binding for $path');
   }
 
   @override
-  VoidCallback command(String name) {
+  Command? command(_FakeVm vm, String name) {
     if (name == 'tap') {
-      return () {
+      return Command(() {
         commandInvocations++;
-      };
+      });
     }
-    return super.command(name);
+    return super.command(vm, name);
   }
 }
 

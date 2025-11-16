@@ -134,6 +134,14 @@ It loads the requested asset, validates the adapter handshake, and hands the par
    ```
 6. **Host inside your app** (planned `RuntimeXamlWidget` can wrap these steps for you).
 
+## Parity Surface Tests
+To prevent the runtime loader and compile-time generator from drifting apart, the repository now contains a shared fixture (`packages/xaml_runtime_loader/test/fixtures/parity_surface.xaml`) and an accompanying test suite (`packages/xaml_runtime_loader/test/compiled_runtime_parity_test.dart`). Each test parses the same XAML through `dart2xaml`’s `BindingAnalyzer` and the runtime `RuntimeXamlParser`, then asserts that:
+- Resource dictionaries carry identical keys/values across both pipelines.
+- Bindings (including directive bindings like `x:If`/`x:Else`) resolve to the same `BindingExpression` metadata and counts.
+- Literal coercion (e.g., `EdgeInsets`, `Color`) materializes equivalent Dart expressions and runtime objects.
+
+Treat this fixture as the canonical parity contract: add new scenarios there (visual states, commands, additional directives) whenever the dialect grows so regressions are caught in both compile-time and runtime loaders simultaneously.
+
 ## Guardrails & Diagnostics
 - Register adapters explicitly; never bypass the handshake.
 - Validate remote sources and consider hashing/signatures for hot-updated bundles.
