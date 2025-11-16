@@ -8,6 +8,7 @@ import 'package:xaml_runtime/runtime.dart';
 import 'package:xaml_runtime_loader/runtime_widget_factory.dart';
 import 'package:xaml_runtime_loader/runtime_xaml_widget.dart';
 import 'package:xaml_runtime_loader/xaml_runtime_loader.dart';
+import 'runtime_resources.dart';
 
 class RuntimeLoaderDemo extends StatefulWidget {
   const RuntimeLoaderDemo({super.key});
@@ -26,11 +27,8 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
           CounterVMBindingAdapter.bindingHandshake,
           () => const CounterVMBindingAdapter(),
         );
-  late final ResourceDictionary _runtimeResources = ResourceDictionary()
-    ..set(
-      'CounterTextStyle',
-      const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-    );
+  late final ResourceDictionary _runtimeResources =
+      buildRuntimeResourceDictionary();
   final GlobalKey<RuntimeXamlWidgetState<CounterVM>> _runtimeWidgetKey =
       GlobalKey();
   Future<_RuntimeDemoData>? _future;
@@ -42,7 +40,7 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
     _future = _loadDocument();
   }
 
-  Future<_RuntimeDemoData> _loadDocument() async {
+  Future<_RuntimeDemoData> _loadDocument({bool useCache = true}) async {
     final registryJson =
         await rootBundle.loadString('assets/registry/flutter_core.json');
     final widgetRegistry = WidgetRegistry.fromJson(registryJson);
@@ -54,17 +52,16 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
     _loader = loader;
     final document = await loader.loadFromAsset(
       'assets/xaml/runtime_counter.xaml',
+      useCache: useCache,
     );
     final adapter = _adapterRegistry.resolve<CounterVM>(
       dataType: CounterVMBindingAdapter.bindingHandshake.dataType,
       signature: CounterVMBindingAdapter.bindingHandshake.signature,
       viewModel: _vm,
     );
-    final countValue = adapter.getValue<String>(_vm, 'countLabel')!;
     return _RuntimeDemoData(
       document: document,
       adapter: adapter,
-      count: countValue,
     );
   }
 
@@ -89,19 +86,25 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
         final root = data.document.root;
         final runtimeWidget = _loader == null
             ? const SizedBox.shrink()
-            : ResourceScope(
-                dictionary: _runtimeResources,
-                child: RuntimeXamlWidget<CounterVM>(
-                  key: _runtimeWidgetKey,
-                  loader: _loader!,
-                  factory: _factory,
-                  adapterRegistry: _adapterRegistry,
-                  handshake: CounterVMBindingAdapter.bindingHandshake,
-                  assetPath: 'assets/xaml/runtime_counter.xaml',
-                  vm: _vm,
-                  placeholder: const SizedBox(
-                    height: 160,
-                    child: Center(child: CircularProgressIndicator()),
+            : SizedBox(
+                width: double.infinity,
+                height: 360,
+                // FxPage builds a Scaffold; provide explicit bounds so it
+                // behaves when embedded inside a scrollable card.
+                child: ResourceScope(
+                  dictionary: _runtimeResources,
+                  child: RuntimeXamlWidget<CounterVM>(
+                    key: _runtimeWidgetKey,
+                    loader: _loader!,
+                    factory: _factory,
+                    adapterRegistry: _adapterRegistry,
+                    handshake: CounterVMBindingAdapter.bindingHandshake,
+                    assetPath: 'assets/xaml/runtime_counter.xaml',
+                    vm: _vm,
+                    placeholder: const SizedBox(
+                      height: 160,
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
                   ),
                 ),
               );
@@ -116,8 +119,9 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Rendering the loaded tree is not wired yet. '
-                'This page only showcases parsing + adapter validation.',
+                'The section below is rendered directly from '
+                'assets/xaml/runtime_counter.xaml. Edit the file and tap '
+                '“Reload XAML” to see the changes immediately in the running app.',
               ),
               const SizedBox(height: 16),
               Text('Asset: assets/xaml/runtime_counter.xaml'),
@@ -126,7 +130,6 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
               Text(
                 'Adapter signature: ${data.adapter.runtimeHandshake?.signature ?? 'unknown'}',
               ),
-              Text('Current count via adapter: ${data.count}'),
               const SizedBox(height: 16),
               Card(
                 child: Padding(
@@ -134,16 +137,16 @@ class _RuntimeLoaderDemoState extends State<RuntimeLoaderDemo> {
                   child: runtimeWidget,
                 ),
               ),
-              const SizedBox(height: 24),
-              ElevatedButton(
+              const SizedBox(height: 16),
+              FilledButton.icon(
                 onPressed: () {
                   setState(() {
-                    _vm.increment();
-                    _future = _loadDocument();
-                    _runtimeWidgetKey.currentState?.reload();
+                    _future = _loadDocument(useCache: false);
                   });
+                  _runtimeWidgetKey.currentState?.reload(useCache: false);
                 },
-                child: const Text('Increment VM & reload'),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reload XAML (no cache)'),
               ),
             ],
           ),
@@ -157,10 +160,8 @@ class _RuntimeDemoData {
   const _RuntimeDemoData({
     required this.document,
     required this.adapter,
-    required this.count,
   });
 
   final RuntimeXamlDocument document;
   final BindingAdapter<CounterVM> adapter;
-  final String count;
 }

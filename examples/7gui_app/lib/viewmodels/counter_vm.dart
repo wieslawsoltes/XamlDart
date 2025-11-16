@@ -8,6 +8,7 @@ class CounterVM with ChangeNotifier {
   bool get hasCount => _count > 0;
   final List<String> _history = <String>[];
   List<String> get history => List.unmodifiable(_history);
+  bool get hasHistory => _history.isNotEmpty;
   final ValueNotifier<bool> _hasCountNotifier = ValueNotifier<bool>(false);
   ValueListenable<bool> get hasCountTrigger => _hasCountNotifier;
 
@@ -26,7 +27,20 @@ class CounterVM with ChangeNotifier {
     notifyListeners();
   }
 
+  void reset() {
+    _count = 0;
+    _history.clear();
+    _syncHasCountState();
+    notifyListeners();
+  }
+
   void _syncHasCountState() {
     _hasCountNotifier.value = _count > 0;
+  }
+
+  @override
+  void dispose() {
+    _hasCountNotifier.dispose();
+    super.dispose();
   }
 }

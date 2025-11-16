@@ -31,6 +31,7 @@ BindingAdapterHandshake<CounterVM>? get runtimeHandshake => bindingHandshake;
       case 'countLabel': return vm.countLabel as T?;
       case 'hasCount': return vm.hasCount as T?;
       case 'history': return vm.history as T?;
+      case 'hasHistory': return vm.hasHistory as T?;
       default: return super.getValue<T>(vm, path);
     }
   }
@@ -52,6 +53,17 @@ Command? command(CounterVM vm, String name) {
     case 'decrement': return Command.parameterized((parameter) {
       final args = _commandArgs(parameter);
       final result = Function.apply(vm.decrement, args);
+      if (result is Future<void>) {
+        return result;
+      }
+      if (result is Future) {
+        return result.then((_) {});
+      }
+      return null;
+    });
+    case 'reset': return Command.parameterized((parameter) {
+      final args = _commandArgs(parameter);
+      final result = Function.apply(vm.reset, args);
       if (result is Future<void>) {
         return result;
       }

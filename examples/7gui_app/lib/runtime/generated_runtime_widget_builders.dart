@@ -7,59 +7,59 @@ import 'package:xaml_runtime/runtime.dart';
 import 'package:xaml_runtime_loader/runtime_widget_factory.dart';
 
 final Map<String, RuntimeWidgetBuilder> generatedRuntimeWidgetBuilders = {
-  'AlertDialog': _buildAlertDialog,
-  'Align': _buildAlign,
-  'AppBar': _buildAppBar,
-  'AspectRatio': _buildAspectRatio,
-  'Card': _buildCard,
-  'Center': _buildCenter,
-  'Checkbox': _buildCheckbox,
-  'CircularProgressIndicator': _buildCircularProgressIndicator,
-  'ClipRRect': _buildClipRRect,
-  'Column': _buildColumn,
-  'ConstrainedBox': _buildConstrainedBox,
-  'Container': _buildContainer,
-  'DecoratedBox': _buildDecoratedBox,
-  'Divider': _buildDivider,
-  'DropdownButton': _buildDropdownButton,
-  'ElevatedButton': _buildElevatedButton,
-  'Expanded': _buildExpanded,
-  'Flexible': _buildFlexible,
-  'FloatingActionButton': _buildFloatingActionButton,
-  'Form': _buildForm,
-  'GestureDetector': _buildGestureDetector,
-  'GridView': _buildGridView,
-  'Hero': _buildHero,
-  'Icon': _buildIcon,
-  'IconButton': _buildIconButton,
-  'InkWell': _buildInkWell,
-  'LinearProgressIndicator': _buildLinearProgressIndicator,
-  'ListTile': _buildListTile,
-  'ListView': _buildListView,
-  'MaterialApp': _buildMaterialApp,
-  'Opacity': _buildOpacity,
-  'OutlinedButton': _buildOutlinedButton,
-  'Padding': _buildPadding,
-  'Page': _buildPage,
-  'PageView': _buildPageView,
-  'Positioned': _buildPositioned,
-  'Row': _buildRow,
-  'SafeArea': _buildSafeArea,
-  'Scaffold': _buildScaffold,
-  'SingleChildScrollView': _buildSingleChildScrollView,
-  'SizedBox': _buildSizedBox,
-  'Slider': _buildSlider,
-  'Spacer': _buildSpacer,
-  'Stack': _buildStack,
-  'Switch': _buildSwitch,
-  'Text': _buildText,
-  'TextButton': _buildTextButton,
-  'TextField': _buildTextField,
-  'Visibility': _buildVisibility,
-  'Wrap': _buildWrap,
+  'urn:flutter::AlertDialog': _buildurn_flutter_AlertDialog_748218159,
+  'urn:flutter::Align': _buildurn_flutter_Align_748218159,
+  'urn:flutter::AppBar': _buildurn_flutter_AppBar_748218159,
+  'urn:flutter::AspectRatio': _buildurn_flutter_AspectRatio_748218159,
+  'urn:flutter::Card': _buildurn_flutter_Card_748218159,
+  'urn:flutter::Center': _buildurn_flutter_Center_748218159,
+  'urn:flutter::Checkbox': _buildurn_flutter_Checkbox_748218159,
+  'urn:flutter::CircularProgressIndicator': _buildurn_flutter_CircularProgressIndicator_748218159,
+  'urn:flutter::ClipRRect': _buildurn_flutter_ClipRRect_748218159,
+  'urn:flutter::Column': _buildurn_flutter_Column_748218159,
+  'urn:flutter::ConstrainedBox': _buildurn_flutter_ConstrainedBox_748218159,
+  'urn:flutter::Container': _buildurn_flutter_Container_748218159,
+  'urn:flutter::DecoratedBox': _buildurn_flutter_DecoratedBox_748218159,
+  'urn:flutter::Divider': _buildurn_flutter_Divider_748218159,
+  'urn:flutter::DropdownButton': _buildurn_flutter_DropdownButton_748218159,
+  'urn:flutter::ElevatedButton': _buildurn_flutter_ElevatedButton_748218159,
+  'urn:flutter::Expanded': _buildurn_flutter_Expanded_748218159,
+  'urn:flutter::Flexible': _buildurn_flutter_Flexible_748218159,
+  'urn:flutter::FloatingActionButton': _buildurn_flutter_FloatingActionButton_748218159,
+  'urn:flutter::Form': _buildurn_flutter_Form_748218159,
+  'urn:flutter::GestureDetector': _buildurn_flutter_GestureDetector_748218159,
+  'urn:flutter::GridView': _buildurn_flutter_GridView_748218159,
+  'urn:flutter::Hero': _buildurn_flutter_Hero_748218159,
+  'urn:flutter::Icon': _buildurn_flutter_Icon_748218159,
+  'urn:flutter::IconButton': _buildurn_flutter_IconButton_748218159,
+  'urn:flutter::InkWell': _buildurn_flutter_InkWell_748218159,
+  'urn:flutter::LinearProgressIndicator': _buildurn_flutter_LinearProgressIndicator_748218159,
+  'urn:flutter::ListTile': _buildurn_flutter_ListTile_748218159,
+  'urn:flutter::ListView': _buildurn_flutter_ListView_748218159,
+  'urn:flutter::MaterialApp': _buildurn_flutter_MaterialApp_748218159,
+  'urn:flutter::Opacity': _buildurn_flutter_Opacity_748218159,
+  'urn:flutter::OutlinedButton': _buildurn_flutter_OutlinedButton_748218159,
+  'urn:flutter::Padding': _buildurn_flutter_Padding_748218159,
+  'urn:flutter::Page': _buildurn_flutter_Page_748218159,
+  'urn:flutter::PageView': _buildurn_flutter_PageView_748218159,
+  'urn:flutter::Positioned': _buildurn_flutter_Positioned_748218159,
+  'urn:flutter::Row': _buildurn_flutter_Row_748218159,
+  'urn:flutter::SafeArea': _buildurn_flutter_SafeArea_748218159,
+  'urn:flutter::Scaffold': _buildurn_flutter_Scaffold_748218159,
+  'urn:flutter::SingleChildScrollView': _buildurn_flutter_SingleChildScrollView_748218159,
+  'urn:flutter::SizedBox': _buildurn_flutter_SizedBox_748218159,
+  'urn:flutter::Slider': _buildurn_flutter_Slider_748218159,
+  'urn:flutter::Spacer': _buildurn_flutter_Spacer_748218159,
+  'urn:flutter::Stack': _buildurn_flutter_Stack_748218159,
+  'urn:flutter::Switch': _buildurn_flutter_Switch_748218159,
+  'urn:flutter::Text': _buildurn_flutter_Text_748218159,
+  'urn:flutter::TextButton': _buildurn_flutter_TextButton_748218159,
+  'urn:flutter::TextField': _buildurn_flutter_TextField_748218159,
+  'urn:flutter::Visibility': _buildurn_flutter_Visibility_748218159,
+  'urn:flutter::Wrap': _buildurn_flutter_Wrap_748218159,
 };
 
-Widget _buildAlertDialog(RuntimeBuildContext context) {
+Widget _buildurn_flutter_AlertDialog_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _title = context.child('title');
@@ -82,7 +82,7 @@ Widget _buildAlertDialog(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildAlign(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Align_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _alignment = context.value<AlignmentGeometry>('alignment');
@@ -111,7 +111,7 @@ Widget _buildAlign(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildAppBar(RuntimeBuildContext context) {
+Widget _buildurn_flutter_AppBar_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _title = context.child('title');
@@ -142,7 +142,7 @@ Widget _buildAppBar(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildAspectRatio(RuntimeBuildContext context) {
+Widget _buildurn_flutter_AspectRatio_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#aspectRatio] = context.requireValue<double>('aspectRatio');
@@ -160,7 +160,7 @@ Widget _buildAspectRatio(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildCard(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Card_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _margin = context.value<EdgeInsets>('margin');
@@ -193,7 +193,7 @@ Widget _buildCard(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildCenter(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Center_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _child = context.child('child');
@@ -210,7 +210,7 @@ Widget _buildCenter(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildCheckbox(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Checkbox_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#value] = context.requireValue<bool?>('value');
@@ -236,7 +236,7 @@ Widget _buildCheckbox(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildCircularProgressIndicator(RuntimeBuildContext context) {
+Widget _buildurn_flutter_CircularProgressIndicator_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _value = context.value<double>('value');
@@ -265,7 +265,7 @@ Widget _buildCircularProgressIndicator(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildClipRRect(RuntimeBuildContext context) {
+Widget _buildurn_flutter_ClipRRect_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _borderRadius = context.value<BorderRadius>('borderRadius');
@@ -286,7 +286,7 @@ Widget _buildClipRRect(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildColumn(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Column_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _children = context.children('children');
@@ -317,7 +317,7 @@ Widget _buildColumn(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildConstrainedBox(RuntimeBuildContext context) {
+Widget _buildurn_flutter_ConstrainedBox_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#constraints] = context.requireValue<BoxConstraints>('constraints');
@@ -335,7 +335,7 @@ Widget _buildConstrainedBox(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildContainer(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Container_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _alignment = context.value<AlignmentGeometry>('alignment');
@@ -384,7 +384,7 @@ Widget _buildContainer(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildDecoratedBox(RuntimeBuildContext context) {
+Widget _buildurn_flutter_DecoratedBox_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#decoration] = context.requireValue<Decoration>('decoration');
@@ -406,7 +406,7 @@ Widget _buildDecoratedBox(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildDivider(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Divider_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _height = context.value<double>('height');
@@ -439,7 +439,7 @@ Widget _buildDivider(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildDropdownButton(RuntimeBuildContext context) {
+Widget _buildurn_flutter_DropdownButton_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _value = context.value<dynamic>('value');
@@ -470,7 +470,7 @@ Widget _buildDropdownButton(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildElevatedButton(RuntimeBuildContext context) {
+Widget _buildurn_flutter_ElevatedButton_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _onPressed = context.value<VoidCallback>('onPressed');
@@ -499,7 +499,7 @@ Widget _buildElevatedButton(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildExpanded(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Expanded_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _flex = context.value<int>('flex');
@@ -520,7 +520,7 @@ Widget _buildExpanded(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildFlexible(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Flexible_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _flex = context.value<int>('flex');
@@ -545,7 +545,7 @@ Widget _buildFlexible(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildFloatingActionButton(RuntimeBuildContext context) {
+Widget _buildurn_flutter_FloatingActionButton_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _onPressed = context.value<VoidCallback>('onPressed');
@@ -578,7 +578,7 @@ Widget _buildFloatingActionButton(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildForm(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Form_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _key = context.value<GlobalKey<FormState>>('key');
@@ -603,7 +603,7 @@ Widget _buildForm(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildGestureDetector(RuntimeBuildContext context) {
+Widget _buildurn_flutter_GestureDetector_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _onTap = context.value<GestureTapCallback>('onTap');
@@ -632,7 +632,7 @@ Widget _buildGestureDetector(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildGridView(RuntimeBuildContext context) {
+Widget _buildurn_flutter_GridView_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _children = context.children('children');
@@ -656,7 +656,7 @@ Widget _buildGridView(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildHero(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Hero_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#tag] = context.requireValue<Object>('tag');
@@ -674,7 +674,7 @@ Widget _buildHero(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildIcon(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Icon_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   while (positionalArgs.length <= 0) {
@@ -703,7 +703,7 @@ Widget _buildIcon(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildIconButton(RuntimeBuildContext context) {
+Widget _buildurn_flutter_IconButton_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#icon] = context.requireChild('icon');
@@ -725,7 +725,7 @@ Widget _buildIconButton(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildInkWell(RuntimeBuildContext context) {
+Widget _buildurn_flutter_InkWell_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _onTap = context.value<GestureTapCallback>('onTap');
@@ -754,7 +754,7 @@ Widget _buildInkWell(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildLinearProgressIndicator(RuntimeBuildContext context) {
+Widget _buildurn_flutter_LinearProgressIndicator_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _value = context.value<double>('value');
@@ -783,7 +783,7 @@ Widget _buildLinearProgressIndicator(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildListTile(RuntimeBuildContext context) {
+Widget _buildurn_flutter_ListTile_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _title = context.child('title');
@@ -824,7 +824,7 @@ Widget _buildListTile(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildListView(RuntimeBuildContext context) {
+Widget _buildurn_flutter_ListView_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _children = context.children('children');
@@ -855,7 +855,7 @@ Widget _buildListView(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildMaterialApp(RuntimeBuildContext context) {
+Widget _buildurn_flutter_MaterialApp_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _home = context.child('home');
@@ -884,7 +884,7 @@ Widget _buildMaterialApp(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildOpacity(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Opacity_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#opacity] = context.requireValue<double>('opacity');
@@ -906,7 +906,7 @@ Widget _buildOpacity(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildOutlinedButton(RuntimeBuildContext context) {
+Widget _buildurn_flutter_OutlinedButton_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _onPressed = context.value<VoidCallback>('onPressed');
@@ -935,7 +935,7 @@ Widget _buildOutlinedButton(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildPadding(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Padding_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#padding] = context.requireValue<EdgeInsets>('padding');
@@ -953,7 +953,7 @@ Widget _buildPadding(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildPage(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Page_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _child = context.child('child');
@@ -970,7 +970,7 @@ Widget _buildPage(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildPageView(RuntimeBuildContext context) {
+Widget _buildurn_flutter_PageView_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _children = context.children('children');
@@ -993,7 +993,7 @@ Widget _buildPageView(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildPositioned(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Positioned_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _left = context.value<double>('left');
@@ -1034,7 +1034,7 @@ Widget _buildPositioned(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildRow(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Row_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _children = context.children('children');
@@ -1065,7 +1065,7 @@ Widget _buildRow(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildSafeArea(RuntimeBuildContext context) {
+Widget _buildurn_flutter_SafeArea_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _child = context.child('child');
@@ -1090,7 +1090,7 @@ Widget _buildSafeArea(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildScaffold(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Scaffold_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _appBar = context.child('appBar') as PreferredSizeWidget?;
@@ -1131,7 +1131,7 @@ Widget _buildScaffold(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildSingleChildScrollView(RuntimeBuildContext context) {
+Widget _buildurn_flutter_SingleChildScrollView_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _child = context.child('child');
@@ -1156,7 +1156,7 @@ Widget _buildSingleChildScrollView(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildSizedBox(RuntimeBuildContext context) {
+Widget _buildurn_flutter_SizedBox_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _width = context.value<double>('width');
@@ -1181,7 +1181,7 @@ Widget _buildSizedBox(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildSlider(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Slider_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#value] = context.requireValue<double>('value');
@@ -1212,7 +1212,7 @@ Widget _buildSlider(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildSpacer(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Spacer_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _flex = context.value<int>('flex');
@@ -1229,7 +1229,7 @@ Widget _buildSpacer(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildStack(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Stack_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _children = context.children('children');
@@ -1256,7 +1256,7 @@ Widget _buildStack(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildSwitch(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Switch_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#value] = context.requireValue<bool>('value');
@@ -1279,7 +1279,7 @@ Widget _buildSwitch(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildText(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Text_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   while (positionalArgs.length <= 0) {
@@ -1308,7 +1308,7 @@ Widget _buildText(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildTextButton(RuntimeBuildContext context) {
+Widget _buildurn_flutter_TextButton_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _onPressed = context.value<VoidCallback>('onPressed');
@@ -1337,7 +1337,7 @@ Widget _buildTextButton(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildTextField(RuntimeBuildContext context) {
+Widget _buildurn_flutter_TextField_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _controller = context.value<TextEditingController>('controller');
@@ -1374,7 +1374,7 @@ Widget _buildTextField(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildVisibility(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Visibility_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   namedArgs[#visible] = context.requireValue<bool>('visible');
@@ -1396,7 +1396,7 @@ Widget _buildVisibility(RuntimeBuildContext context) {
   ) as Widget;
 }
 
-Widget _buildWrap(RuntimeBuildContext context) {
+Widget _buildurn_flutter_Wrap_748218159(RuntimeBuildContext context) {
   final namedArgs = <Symbol, dynamic>{};
   final positionalArgs = <dynamic>[];
   final _children = context.children('children');

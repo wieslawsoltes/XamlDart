@@ -1,19 +1,112 @@
 <Page xmlns="urn:flutter" xmlns:x="urn:fx" x:Class="ui/CounterRuntime" x:DataType="package:seven_gui_app/viewmodels/counter_vm.dart#CounterVM">
-  <Column>
-    <Text data="{bind path=countLabel}" style="{res key=CounterTextStyle}" />
-    <Row>
-      <ElevatedButton onPressed="{wire method=increment}">
-        <Text data="+" />
-      </ElevatedButton>
-      <ElevatedButton onPressed="{wire method=decrement}">
-        <Text data="-" />
-      </ElevatedButton>
-    </Row>
-    <x:If test="{bind path=hasCount}">
-      <Text data="Count is positive" />
-    </x:If>
-    <x:For items="{bind path=history}">
-      <Text data="{bind path=item}" />
-    </x:For>
-  </Column>
+  <Padding padding="16">
+    <Column crossAxisAlignment="start" mainAxisSize="min">
+      <Text
+        data="Runtime counter"
+        style="{res key=RuntimeTitleStyle}" />
+      <Text
+        data="Source: assets/xaml/runtime_counter.xaml"
+        style="{res key=RuntimeSubtitleStyle}" />
+      <SizedBox height="12" />
+      <Card elevation="4">
+        <Card.child>
+          <Padding padding="16">
+            <Column crossAxisAlignment="start" mainAxisSize="min">
+              <Text data="Current value" style="{res key=RuntimeLabelStyle}" />
+              <SizedBox height="4" />
+              <Text data="{bind path=countLabel}">
+                <x:VisualStates initial="normal">
+                  <x:VisualState name="normal">
+                    <x:Setter
+                      property="style"
+                      value="{res key=RuntimeCounterValueStyle}" />
+                  </x:VisualState>
+                  <x:VisualState name="positive">
+                    <x:Setter
+                      property="style"
+                      value="{res key=RuntimeCounterPositiveStyle}" />
+                  </x:VisualState>
+                </x:VisualStates>
+                <x:Triggers>
+                  <x:Trigger condition="{Trigger state=positive binding={bind path=hasCountTrigger}}" />
+                </x:Triggers>
+              </Text>
+              <SizedBox height="16" />
+              <Row crossAxisAlignment="center">
+                <Expanded>
+                  <Expanded.child>
+                    <ElevatedButton onPressed="{wire method=increment}">
+                      <Text data="Increment" />
+                    </ElevatedButton>
+                  </Expanded.child>
+                </Expanded>
+                <SizedBox width="12" />
+                <Expanded>
+                  <Expanded.child>
+                    <ElevatedButton onPressed="{wire method=decrement}">
+                      <Text data="Decrement" />
+                    </ElevatedButton>
+                  </Expanded.child>
+                </Expanded>
+              </Row>
+              <SizedBox height="12" />
+              <TextButton onPressed="{wire method=reset}">
+                <TextButton.child>
+                  <Text data="Reset history" />
+                </TextButton.child>
+              </TextButton>
+              <SizedBox height="12" />
+              <x:If test="{bind path=hasCount}">
+                <Container
+                  padding="8"
+                  color="{res key=RuntimePositiveBannerColor}">
+                  <Text
+                    data="Count is positive"
+                    style="{res key=RuntimePositiveBannerText}" />
+                </Container>
+                <x:Else>
+                  <Container
+                    padding="8"
+                    color="{res key=RuntimeNeutralBannerColor}">
+                    <Text
+                      data="Tap Increment to start counting."
+                      style="{res key=RuntimeNeutralBannerText}" />
+                  </Container>
+                </x:Else>
+              </x:If>
+            </Column>
+          </Padding>
+        </Card.child>
+      </Card>
+      <SizedBox height="16" />
+      <Text
+        data="Recent history"
+        style="{res key=RuntimeHistoryTitleStyle}" />
+      <SizedBox height="8" />
+      <Card elevation="1">
+        <Card.child>
+          <Padding padding="12">
+            <x:If test="{bind path=hasHistory}">
+              <Column crossAxisAlignment="start">
+                <x:For items="{bind path=history}">
+                  <Padding padding="0,4">
+                    <Text
+                      data="{bind path=item}"
+                      style="{res key=RuntimeHistoryEntryStyle}" />
+                  </Padding>
+                </x:For>
+              </Column>
+              <x:Else>
+                <Column crossAxisAlignment="center">
+                  <Text
+                    data="No history yet. Use the controls above to record entries."
+                    style="{res key=RuntimeHistoryPlaceholderStyle}" />
+                </Column>
+              </x:Else>
+            </x:If>
+          </Padding>
+        </Card.child>
+      </Card>
+    </Column>
+  </Padding>
 </Page>
