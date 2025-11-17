@@ -1,0 +1,16 @@
+{
+  "values": {
+    "countLabel": "42",
+    "hasCount": true,
+    "hasHistory": true,
+    "history": ["41", "40", "39"]
+  },
+  "listenableValues": {
+    "hasCountTrigger": true
+  },
+  "commands": {
+    "increment": { "label": "Increment" },
+    "decrement": { "label": "Decrement" },
+    "reset": { "label": "Reset history" }
+  }
+}

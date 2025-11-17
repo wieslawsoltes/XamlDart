@@ -1,0 +1,20 @@
+<idea-plugin>
+    <id>dev.xamldart.intellij</id>
+    <name>XamlDart</name>
+    <vendor email="hello@xamldart.dev" url="https://github.com/wieslawsoltes/XamlDart">XamlDart</vendor>
+    <description><![CDATA[
+      IntelliJ IDEA helper plugin for the Flutter-first XamlDart dialect. Provides registry-aware services that future inspections and completion contributors can build upon.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <projectService serviceImplementation="dev.xamldart.intellij.registry.WidgetRegistryService"/>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow
+            id="Xaml Preview"
+            anchor="right"
+            factoryClass="dev.xamldart.intellij.preview.XamlPreviewToolWindowFactory"
+            icon="AllIcons.Actions.Preview"/>
+    </extensions>
+</idea-plugin>

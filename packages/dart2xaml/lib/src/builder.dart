@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:build/build.dart';
 
@@ -18,7 +19,7 @@ class _XamlBuilder implements Builder {
 
   @override
   Map<String, List<String>> get buildExtensions => const {
-        '.xaml': ['.xaml.dart', '.xaml.adapter.dart'],
+        '.xaml': ['.xaml.dart', '.xaml.adapter.dart', '.xaml.dart.map'],
       };
 
   @override
@@ -53,6 +54,14 @@ class _XamlBuilder implements Builder {
       ..writeln()
       ..writeln(compilation.widgetCode);
     await buildStep.writeAsString(output, widgetBuffer.toString());
+
+    final sourceMap = compilation.sourceMap;
+    if (sourceMap != null && sourceMap.isNotEmpty) {
+      final mapOutput = input.changeExtension('.xaml.dart.map');
+      final mapJson =
+          json.encode(sourceMap.toJson(generatedUri: output.uri));
+      await buildStep.writeAsString(mapOutput, '$mapJson\n');
+    }
 
     final adapterCode = compilation.adapterCode;
     if (adapterCode != null) {

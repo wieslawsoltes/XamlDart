@@ -186,7 +186,8 @@ void main() {
       final analyzer = BindingAnalyzer(registry: registry);
       final analyzed = analyzer.analyze(document);
       final emitter = DartEmitter();
-      final code = emitter.emitWidget(analyzed);
+      final result = emitter.emitWidget(analyzed);
+      final code = result.code;
 
       expect(code, contains('class UiDashboardPage extends StatelessWidget'));
       expect(code, contains('ResourceScope('));

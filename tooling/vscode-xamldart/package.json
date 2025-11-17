@@ -1,0 +1,93 @@
+{
+  "name": "xamldart-vscode",
+  "displayName": "XamlDart",
+  "description": "Workspace tooling for the XamlDart compiler: registry-driven completions, hovers, go-to definition, and diagnostics for .xaml files.",
+  "version": "0.1.0",
+  "publisher": "xamldart",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wieslawsoltes/XamlDart"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:xml",
+    "onLanguage:xaml",
+    "workspaceContains:**/*.xaml",
+    "onCommand:xamlDart.reloadRegistry",
+    "onCommand:xamlDart.openPreview",
+    "onCommand:xamlDart.refreshSourceMaps"
+  ],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "clean": "rimraf dist",
+    "compile": "npm run clean && tsc -p ./tsconfig.json",
+    "watch": "tsc -watch -p ./tsconfig.json",
+    "lint": "tsc --noEmit -p ./tsconfig.json",
+    "package": "npm run compile"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "xamlDart.reloadRegistry",
+        "title": "XamlDart: Reload Widget Registry",
+        "shortTitle": "Reload Registry"
+      },
+      {
+        "command": "xamlDart.openPreview",
+        "title": "XamlDart: Open Preview",
+        "shortTitle": "Open Preview",
+        "icon": "$(device-camera)"
+      },
+      {
+        "command": "xamlDart.refreshSourceMaps",
+        "title": "XamlDart: Refresh Source Maps",
+        "shortTitle": "Refresh Source Maps"
+      }
+    ],
+    "configuration": {
+      "title": "XamlDart",
+      "properties": {
+        "xamlDart.registry.paths": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "markdownDescription": "Additional registry JSON files (absolute paths, workspace-relative paths, or package: URIs) used for completions and diagnostics. When empty, the extension falls back to the bundled Flutter core registry."
+        },
+        "xamlDart.generated.searchPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Optional workspace-relative folders the extension should scan when resolving generated .xaml.dart files for Go to Definition. By default it looks next to the .xaml source file."
+        },
+        "xamlDart.logging.level": {
+          "type": "string",
+          "enum": [
+            "error",
+            "info",
+            "debug"
+          ],
+          "default": "info",
+          "description": "Verbosity for the XamlDart output channel."
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.17",
+    "@types/vscode": "^1.85.0",
+    "domexception": "^4.0.0",
+    "rimraf": "^5.0.5",
+    "tslib": "^2.6.2",
+    "typescript": "^5.3.3"
+  }
+}

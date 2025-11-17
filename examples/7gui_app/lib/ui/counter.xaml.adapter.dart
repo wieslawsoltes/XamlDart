@@ -1,5 +1,5 @@
 // GENERATED CODE - DO NOT MODIFY
-// Source: package:seven_gui_app/ui/counter.xaml
+// Source: examples/7gui_app/lib/ui/counter.xaml
 // GENERATED CODE - VIEWMODEL ADAPTER
 import 'dart:async';
 import 'package:xaml_runtime/runtime.dart';

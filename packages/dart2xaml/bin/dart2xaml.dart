@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -189,6 +190,14 @@ Future<bool> _compileOnce(
     ..writeln()
     ..writeln(compilation.widgetCode);
   await widgetFile.writeAsString(widgetBuffer.toString());
+
+  final sourceMap = compilation.sourceMap;
+  if (sourceMap != null && sourceMap.isNotEmpty) {
+    final mapFile = File('$outputPath.map');
+    final mapJson =
+        json.encode(sourceMap.toJson(generatedUri: widgetFile.absolute.uri));
+    await mapFile.writeAsString('$mapJson\n');
+  }
 
   final adapterCode = compilation.adapterCode;
   if (adapterCode != null) {

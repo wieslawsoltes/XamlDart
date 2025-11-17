@@ -39,7 +39,9 @@ Flutter-first XAML tooling for Dart and Flutter. XamlDart lets you describe UI d
 | Binding System | Event wiring | `{wire method=Foo}` maps directly to ViewModel members (or closures) and emits command wrappers when needed, matching compile/runtime behavior. | `docs/features.md`, `docs/runtime.md` |
 | Binding System | Resource resolution | `{res key=Name}` walks the cascading `ResourceScope` chain with Theme fallbacks and supports dynamic mode for runtime updates. | `docs/features.md`, `docs/runtime.md` |
 | Tooling | build_runner builder | `dart2xaml|xaml_builder` watches `.xaml` files, emits `.xaml.dart` (and `.xaml.adapter.dart`) artifacts, and plays nicely with Flutter hot reload. | `docs/source-gen.md`, `packages/dart2xaml/build.yaml` |
-| Tooling | CLI | `dart run dart2xaml --input page.xaml [--registry ...] [--watch]` offers single-shot builds, AST dumps, registry overrides, adapter signature embedding, and a debounced watch loop. | `packages/dart2xaml/bin/dart2xaml.dart` |
+| Tooling | CLI | `dart run dart2xaml --input page.xaml [--registry ...] [--watch]` offers single-shot builds, AST dumps, registry overrides, adapter signature embedding, a debounced watch loop, and emits `.xaml.dart.map` files linking generated Dart lines back to the source XAML. | `packages/dart2xaml/bin/dart2xaml.dart` |
+| Tooling | VS Code extension | Registry-driven completions, hovers, diagnostics, and go-to definition for `.xaml` files plus a reloadable registry cache. | `tooling/vscode-xamldart` |
+| Tooling | IntelliJ plugin (WIP) | Gradle-based project with a shared registry loader service to power completion/inspection contributors. | `tooling/intellij-xamldart` |
 | Sample (`examples/7gui_app`) | Generated Flutter app | Demonstrates compile-time widgets, runtime wrappers, and shared ViewModel adapters inside a Material shell. | `examples/7gui_app/lib` |
 | Sample (`examples/7gui_app`) | 7GUIs tasks | Includes Counter, Temperature Converter, Timer, and other demos selectable from the app to showcase bindings and directives. | `examples/7gui_app/lib/ui` |
 | Sample (`examples/7gui_app`) | Feature showcase | Exercises bindings, commands, `x:If`, `x:For`, resource scopes, and build_runner integration plus runtime loader demos. | `docs/features.md`, `examples/7gui_app/README.md` |
@@ -109,12 +111,14 @@ Flags:
 - `--dump-ast` prints the parsed tree for diagnostics.
 - `--watch` turns on a debounced watcher for the source and registry files; pair with `flutter run` hot reload.
 
+Every run also emits `<input>.xaml.dart.map`, a JSON source map that records the generated Dart line/column for each XAML element. DevTools or custom tooling can use it to translate stack traces back to the original `.xaml`.
+
 ### Build Runner Integration
 Add `dart2xaml` to `dev_dependencies`, include the registry asset, and run:
 ```bash
 flutter pub run build_runner watch --delete-conflicting-outputs
 ```
-Every `lib/**/*.xaml` file produces a sibling `.xaml.dart`, and Flutter hot reload picks up the regenerated files automatically. See `docs/source-gen.md` for configuration details.
+Every `lib/**/*.xaml` file produces a sibling `.xaml.dart` plus a `.xaml.dart.map` (and `.xaml.adapter.dart` when bindings require it), and Flutter hot reload picks up the regenerated files automatically. See `docs/source-gen.md` for configuration details.
 
 ### Flutter Hot Reload Workflow
 1. Run `flutter pub run build_runner watch --delete-conflicting-outputs`.

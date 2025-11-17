@@ -38,8 +38,17 @@
 
 5. [ ] **Phase 5 – Tooling & Developer Experience**
    5.1 [ ] Publish VS Code/IntelliJ extensions leveraging the registry schema for completion, hover tooltips, go-to definition (XAML ↔ generated Dart), and linting.
+       5.1.1 [x] Ship the VS Code extension under `tooling/vscode-xamldart` (registry-driven completion/hover, diagnostics, go-to definition, reload command, configurable registry/generated paths).
+       5.1.2 [ ] Build the IntelliJ plugin that surfaces the same schema-driven authoring experience (shared JSON loader, Dart analyzer integration).
+           5.1.2.1 [x] Scaffold a Gradle-based IntelliJ plugin (`tooling/intellij-xamldart`) with a shared registry loader service plus bundled default schema to unblock future completion/diagnostic work.
+           5.1.2.2 [ ] Expose registry path configuration inside IntelliJ settings (project-level service + UI backed by persistent state).
+           5.1.2.3 [ ] Wire annotators/completion contributors that leverage `WidgetRegistryService` for tag/property validation and lookup.
+           5.1.2.4 [ ] Add navigation helpers (Go to Declaration for generated `.xaml.dart` files) matching the VS Code feature set.
+        5.1.3 [x] Add live preview tooling powered by the Flutter runtime + runtime loader so both IDEs can render `.xaml` edits in real time.
+            5.1.3.1 [x] VS Code command + webview channel that streams active documents, theme info, registry payloads, and `.preview.json` design data into the shared Flutter preview host.
+            5.1.3.2 [x] IntelliJ tool window backed by JCEF that reuses the preview web assets, listens for editor/document events, and mirrors the same messaging protocol.
    5.2 [ ] Add a `dart2xaml analyze` command that checks for unreachable bindings, unknown resources, or missing ViewModel adapters during CI.
-   5.3 [ ] Implement source maps (XAML span → Dart line) enabling stack traces and DevTools to point back to `.xaml` files.
+   5.3 [x] Implement source maps (XAML span → Dart line) enabling stack traces and DevTools to point back to `.xaml` files. (`dart2xaml` now emits `.xaml.dart.map` JSON files describing every element mapping, and the Dart emitter captures generated line/column metadata.)
    5.4 [ ] Provide templates/snippets plus schema-driven validation for markup extensions and layout attributes.
    5.5 [ ] Automate documentation generation (docs/api, cookbook-style walkthroughs) including conceptual coverage of bindings/events/resources.
 

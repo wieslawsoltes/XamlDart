@@ -54,6 +54,10 @@ void main() {
           (bytes) => utf8.decode(bytes).contains('Widget buildSample'),
           'contains generated widget builder',
         ),
+        'a|lib/sample.xaml.dart.map': predicate<List<int>>(
+          (bytes) => utf8.decode(bytes).contains('"mappings"'),
+          'contains generated source map json',
+        ),
       },
     );
   });
@@ -78,6 +82,10 @@ void main() {
         'a|lib/sample.xaml.adapter.dart': predicate<List<int>>(
           (bytes) => utf8.decode(bytes).contains('class CounterVMBindingAdapter'),
           'contains generated adapter class',
+        ),
+        'a|lib/sample.xaml.dart.map': predicate<List<int>>(
+          (bytes) => utf8.decode(bytes).contains('"mappings"'),
+          'contains generated source map json',
         ),
       },
     );

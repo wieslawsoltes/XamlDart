@@ -6,6 +6,7 @@ import 'dart:collection';
 import 'ast.dart';
 import 'binding_analyzer.dart';
 import 'registry.dart';
+import 'source_map.dart';
 
 /// Responsible for converting analyzed elements into Dart source.
 class DartEmitter {
@@ -14,25 +15,36 @@ class DartEmitter {
 
   final BindingCodeGenerator bindingGenerator;
   int _visualStateDepth = 0;
+  SourceMapBuilder? _activeSourceMapBuilder;
 
-  String emitWidget(
+  DartEmissionResult emitWidget(
     AnalyzedDocument document, {
     String functionName = 'buildXamlWidget',
+    Uri? sourceUri,
   }) {
+    _activeSourceMapBuilder = SourceMapBuilder();
     final className = document.className;
+    late final String code;
     if (className != null && className.trim().isNotEmpty) {
       final normalizedClass = _normalizeClassName(className);
       final vmType = document.dataType?.typeName ?? 'dynamic';
-      return _emitWidgetClass(
+      code = _emitWidgetClass(
         normalizedClass,
         vmType,
         document.root,
       );
+    } else {
+      code = _emitWidgetFunction(
+        document.root,
+        functionName,
+        document.dataType?.typeName ?? 'dynamic',
+      );
     }
-    return _emitWidgetFunction(
-      document.root,
-      functionName,
-      document.dataType?.typeName ?? 'dynamic',
+    final sourceMap = _activeSourceMapBuilder?.build(sourceUri: sourceUri);
+    _activeSourceMapBuilder = null;
+    return DartEmissionResult(
+      code: code,
+      sourceMap: sourceMap?.isNotEmpty == true ? sourceMap : null,
     );
   }
 
@@ -139,6 +151,7 @@ class DartEmitter {
       buffer.write('const ');
     }
     buffer.write('${element.metadata.dartClass}');
+    _recordElementSourceLocation(element, writer);
     writer.writeln('${buffer.toString()}(');
     writer.indent();
 
@@ -293,6 +306,28 @@ class DartEmitter {
     writer.writeln(',');
     writer.outdent();
     writer.write(')');
+  }
+
+  void _recordElementSourceLocation(
+    AnalyzedElement element,
+    _CodeWriter writer,
+  ) {
+    final builder = _activeSourceMapBuilder;
+    if (builder == null) {
+      return;
+    }
+    final location = element.node.location;
+    if (location.line < 0 || location.column < 0) {
+      return;
+    }
+    final position = writer.nextWritePosition;
+    builder.record(
+      location: location,
+      generatedLine: position.line,
+      generatedColumn: position.column,
+      nodeName: element.node.qualifiedName,
+      dartClass: element.metadata.dartClass,
+    );
   }
 
   List<_AttachedPropertyWrapperGroup> _groupAttachedProperties(
@@ -864,6 +899,8 @@ class _CodeWriter {
   final _buffer = StringBuffer();
   int _indent = 0;
   bool _needIndent = true;
+  int _line = 1;
+  int _column = 1;
 
   void indent() => _indent++;
 
@@ -875,35 +912,80 @@ class _CodeWriter {
 
   void write(String text) {
     _maybeWriteIndent();
-    _buffer.write(text);
+    _writeRaw(text);
   }
 
   void writeln([String text = '']) {
     if (text.isEmpty) {
-      _buffer.writeln();
+      _maybeWriteIndent();
+      _writeRaw('\n');
       _needIndent = true;
       return;
     }
     _maybeWriteIndent();
-    _buffer.writeln(text);
+    _writeRaw(text);
+    _writeRaw('\n');
     _needIndent = true;
   }
 
   void _maybeWriteIndent() {
     if (_needIndent) {
-      _buffer.write('  ' * _indent);
+      final indentText = '  ' * _indent;
+      _writeRaw(indentText);
       _needIndent = false;
     }
+  }
+
+  void _writeRaw(String text) {
+    _buffer.write(text);
+    _advancePosition(text);
+  }
+
+  void _advancePosition(String text) {
+    for (var i = 0; i < text.length; i++) {
+      final char = text[i];
+      if (char == '\n') {
+        _line++;
+        _column = 1;
+      } else {
+        _column++;
+      }
+    }
+  }
+
+  CodePosition get currentPosition => CodePosition(_line, _column);
+
+  CodePosition get nextWritePosition {
+    final upcomingColumn =
+        _column + (_needIndent ? (_indent * 2) : 0);
+    return CodePosition(_line, upcomingColumn);
   }
 
   @override
   String toString() => _buffer.toString();
 }
 
+class CodePosition {
+  const CodePosition(this.line, this.column);
+
+  final int line;
+  final int column;
+}
+
 class VisualStateEmissionContext {
   const VisualStateEmissionContext(this.stateVariable);
 
   final String stateVariable;
+}
+
+class DartEmissionResult {
+  const DartEmissionResult({
+    required this.code,
+    this.sourceMap,
+  });
+
+  final String code;
+  final GeneratedSourceMap? sourceMap;
 }
 
 class _TwoWayBindingInjection {

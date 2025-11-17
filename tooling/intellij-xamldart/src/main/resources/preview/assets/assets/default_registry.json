@@ -1,0 +1,1272 @@
+{
+  "$schema": "https://xamldart.dev/schema/widget-registry.schema.json",
+  "version": 1,
+  "namespaces": [
+    {
+      "prefix": "",
+      "uri": "urn:flutter",
+      "package": "package:flutter/material.dart"
+    },
+    {
+      "prefix": "x",
+      "uri": "urn:fx",
+      "package": "package:xaml_runtime/runtime.dart"
+    }
+  ],
+  "widgets": [
+    {
+      "tag": "MaterialApp",
+      "class": "MaterialApp",
+      "import": "package:flutter/material.dart",
+      "constFriendly": true,
+      "canAcceptChildren": false,
+      "properties": {
+        "home": {
+          "name": "home",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "title": {
+          "name": "title",
+          "type": "String"
+        },
+        "theme": {
+          "name": "theme",
+          "type": "ThemeData"
+        },
+        "debugShowCheckedModeBanner": {
+          "name": "debugShowCheckedModeBanner",
+          "type": "bool"
+        }
+      }
+    },
+    {
+      "tag": "Page",
+      "class": "FxPage",
+      "import": "package:xaml_runtime/runtime.dart",
+      "constFriendly": false,
+      "canAcceptChildren": false,
+      "properties": {
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Scaffold",
+      "class": "Scaffold",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "canAcceptChildren": false,
+      "properties": {
+        "appBar": {
+          "name": "appBar",
+          "type": "PreferredSizeWidget",
+          "isChildProperty": true
+        },
+        "body": {
+          "name": "body",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "floatingActionButton": {
+          "name": "floatingActionButton",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "floatingActionButtonLocation": {
+          "name": "floatingActionButtonLocation",
+          "type": "FloatingActionButtonLocation"
+        },
+        "drawer": {
+          "name": "drawer",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "bottomNavigationBar": {
+          "name": "bottomNavigationBar",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "backgroundColor": {
+          "name": "backgroundColor",
+          "type": "Color"
+        }
+      }
+    },
+    {
+      "tag": "AppBar",
+      "class": "AppBar",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "title": {
+          "name": "title",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "leading": {
+          "name": "leading",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "actions": {
+          "name": "actions",
+          "type": "List<Widget>",
+          "isList": true
+        },
+        "backgroundColor": {
+          "name": "backgroundColor",
+          "type": "Color"
+        },
+        "centerTitle": {
+          "name": "centerTitle",
+          "type": "bool"
+        }
+      }
+    },
+    {
+      "tag": "SafeArea",
+      "class": "SafeArea",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "minimum": {
+          "name": "minimum",
+          "type": "EdgeInsets"
+        },
+        "maintainBottomViewPadding": {
+          "name": "maintainBottomViewPadding",
+          "type": "bool"
+        }
+      }
+    },
+    {
+      "tag": "Center",
+      "class": "Center",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Align",
+      "class": "Align",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "alignment": {
+          "name": "alignment",
+          "type": "AlignmentGeometry"
+        },
+        "widthFactor": {
+          "name": "widthFactor",
+          "type": "double"
+        },
+        "heightFactor": {
+          "name": "heightFactor",
+          "type": "double"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Padding",
+      "class": "Padding",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "padding": {
+          "name": "padding",
+          "type": "EdgeInsets",
+          "required": true
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Container",
+      "class": "Container",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "alignment": {
+          "name": "alignment",
+          "type": "AlignmentGeometry"
+        },
+        "padding": {
+          "name": "padding",
+          "type": "EdgeInsets"
+        },
+        "margin": {
+          "name": "margin",
+          "type": "EdgeInsets"
+        },
+        "color": {
+          "name": "color",
+          "type": "Color"
+        },
+        "width": {
+          "name": "width",
+          "type": "double"
+        },
+        "height": {
+          "name": "height",
+          "type": "double"
+        },
+        "decoration": {
+          "name": "decoration",
+          "type": "Decoration"
+        },
+        "constraints": {
+          "name": "constraints",
+          "type": "BoxConstraints"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "SizedBox",
+      "class": "SizedBox",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "width": {
+          "name": "width",
+          "type": "double"
+        },
+        "height": {
+          "name": "height",
+          "type": "double"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Expanded",
+      "class": "Expanded",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "flex": {
+          "name": "flex",
+          "type": "int"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Flexible",
+      "class": "Flexible",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "flex": {
+          "name": "flex",
+          "type": "int"
+        },
+        "fit": {
+          "name": "fit",
+          "type": "FlexFit"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Spacer",
+      "class": "Spacer",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "flex": {
+          "name": "flex",
+          "type": "int"
+        }
+      }
+    },
+    {
+      "tag": "Row",
+      "class": "Row",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "children": {
+          "name": "children",
+          "type": "List<Widget>",
+          "isList": true
+        },
+        "mainAxisAlignment": {
+          "name": "mainAxisAlignment",
+          "type": "MainAxisAlignment"
+        },
+        "crossAxisAlignment": {
+          "name": "crossAxisAlignment",
+          "type": "CrossAxisAlignment"
+        },
+        "mainAxisSize": {
+          "name": "mainAxisSize",
+          "type": "MainAxisSize"
+        },
+        "textBaseline": {
+          "name": "textBaseline",
+          "type": "TextBaseline"
+        }
+      }
+    },
+    {
+      "tag": "Column",
+      "class": "Column",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "children": {
+          "name": "children",
+          "type": "List<Widget>",
+          "isList": true
+        },
+        "mainAxisAlignment": {
+          "name": "mainAxisAlignment",
+          "type": "MainAxisAlignment"
+        },
+        "crossAxisAlignment": {
+          "name": "crossAxisAlignment",
+          "type": "CrossAxisAlignment"
+        },
+        "mainAxisSize": {
+          "name": "mainAxisSize",
+          "type": "MainAxisSize"
+        },
+        "textBaseline": {
+          "name": "textBaseline",
+          "type": "TextBaseline"
+        }
+      }
+    },
+    {
+      "tag": "Stack",
+      "class": "Stack",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "children": {
+          "name": "children",
+          "type": "List<Widget>",
+          "isList": true
+        },
+        "alignment": {
+          "name": "alignment",
+          "type": "AlignmentGeometry"
+        },
+        "fit": {
+          "name": "fit",
+          "type": "StackFit"
+        },
+        "clipBehavior": {
+          "name": "clipBehavior",
+          "type": "Clip"
+        }
+      }
+    },
+    {
+      "tag": "Positioned",
+      "class": "Positioned",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "left": {
+          "name": "left",
+          "type": "double"
+        },
+        "top": {
+          "name": "top",
+          "type": "double"
+        },
+        "right": {
+          "name": "right",
+          "type": "double"
+        },
+        "bottom": {
+          "name": "bottom",
+          "type": "double"
+        },
+        "width": {
+          "name": "width",
+          "type": "double"
+        },
+        "height": {
+          "name": "height",
+          "type": "double"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Wrap",
+      "class": "Wrap",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "children": {
+          "name": "children",
+          "type": "List<Widget>",
+          "isList": true
+        },
+        "spacing": {
+          "name": "spacing",
+          "type": "double"
+        },
+        "runSpacing": {
+          "name": "runSpacing",
+          "type": "double"
+        },
+        "alignment": {
+          "name": "alignment",
+          "type": "WrapAlignment"
+        },
+        "direction": {
+          "name": "direction",
+          "type": "Axis"
+        }
+      }
+    },
+    {
+      "tag": "SingleChildScrollView",
+      "class": "SingleChildScrollView",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "scrollDirection": {
+          "name": "scrollDirection",
+          "type": "Axis"
+        },
+        "padding": {
+          "name": "padding",
+          "type": "EdgeInsets"
+        }
+      }
+    },
+    {
+      "tag": "ListView",
+      "class": "ListView",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "children": {
+          "name": "children",
+          "type": "List<Widget>",
+          "isList": true
+        },
+        "padding": {
+          "name": "padding",
+          "type": "EdgeInsets"
+        },
+        "scrollDirection": {
+          "name": "scrollDirection",
+          "type": "Axis"
+        },
+        "shrinkWrap": {
+          "name": "shrinkWrap",
+          "type": "bool"
+        },
+        "reverse": {
+          "name": "reverse",
+          "type": "bool"
+        }
+      }
+    },
+    {
+      "tag": "GridView",
+      "class": "GridView",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "children": {
+          "name": "children",
+          "type": "List<Widget>",
+          "isList": true
+        },
+        "gridDelegate": {
+          "name": "gridDelegate",
+          "type": "SliverGridDelegate",
+          "required": true
+        },
+        "padding": {
+          "name": "padding",
+          "type": "EdgeInsets"
+        },
+        "scrollDirection": {
+          "name": "scrollDirection",
+          "type": "Axis"
+        }
+      }
+    },
+    {
+      "tag": "ListTile",
+      "class": "ListTile",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "title": {
+          "name": "title",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "subtitle": {
+          "name": "subtitle",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "leading": {
+          "name": "leading",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "trailing": {
+          "name": "trailing",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "onTap": {
+          "name": "onTap",
+          "type": "VoidCallback"
+        },
+        "isThreeLine": {
+          "name": "isThreeLine",
+          "type": "bool"
+        },
+        "dense": {
+          "name": "dense",
+          "type": "bool"
+        }
+      }
+    },
+    {
+      "tag": "Card",
+      "class": "Card",
+      "import": "package:flutter/material.dart",
+      "constFriendly": true,
+      "properties": {
+        "margin": {
+          "name": "margin",
+          "type": "EdgeInsets"
+        },
+        "color": {
+          "name": "color",
+          "type": "Color"
+        },
+        "elevation": {
+          "name": "elevation",
+          "type": "double"
+        },
+        "shape": {
+          "name": "shape",
+          "type": "ShapeBorder"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Icon",
+      "class": "Icon",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "icon": {
+          "name": "icon",
+          "type": "IconData",
+          "required": true,
+          "positionalIndex": 0
+        },
+        "size": {
+          "name": "size",
+          "type": "double"
+        },
+        "color": {
+          "name": "color",
+          "type": "Color"
+        },
+        "semanticLabel": {
+          "name": "semanticLabel",
+          "type": "String"
+        }
+      }
+    },
+    {
+      "tag": "Text",
+      "class": "Text",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "data": {
+          "name": "data",
+          "type": "String",
+          "required": true,
+          "positionalIndex": 0
+        },
+        "style": {
+          "name": "style",
+          "type": "TextStyle"
+        },
+        "textAlign": {
+          "name": "textAlign",
+          "type": "TextAlign"
+        },
+        "maxLines": {
+          "name": "maxLines",
+          "type": "int"
+        }
+      }
+    },
+    {
+      "tag": "ElevatedButton",
+      "class": "ElevatedButton",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "onPressed": {
+          "name": "onPressed",
+          "type": "VoidCallback"
+        },
+        "onLongPress": {
+          "name": "onLongPress",
+          "type": "VoidCallback"
+        },
+        "style": {
+          "name": "style",
+          "type": "ButtonStyle"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "TextButton",
+      "class": "TextButton",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "onPressed": {
+          "name": "onPressed",
+          "type": "VoidCallback"
+        },
+        "onLongPress": {
+          "name": "onLongPress",
+          "type": "VoidCallback"
+        },
+        "style": {
+          "name": "style",
+          "type": "ButtonStyle"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "OutlinedButton",
+      "class": "OutlinedButton",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "onPressed": {
+          "name": "onPressed",
+          "type": "VoidCallback"
+        },
+        "onLongPress": {
+          "name": "onLongPress",
+          "type": "VoidCallback"
+        },
+        "style": {
+          "name": "style",
+          "type": "ButtonStyle"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "IconButton",
+      "class": "IconButton",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "icon": {
+          "name": "icon",
+          "type": "Widget",
+          "isChildProperty": true,
+          "required": true
+        },
+        "onPressed": {
+          "name": "onPressed",
+          "type": "VoidCallback"
+        },
+        "tooltip": {
+          "name": "tooltip",
+          "type": "String"
+        }
+      }
+    },
+    {
+      "tag": "FloatingActionButton",
+      "class": "FloatingActionButton",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "onPressed": {
+          "name": "onPressed",
+          "type": "VoidCallback"
+        },
+        "tooltip": {
+          "name": "tooltip",
+          "type": "String"
+        },
+        "heroTag": {
+          "name": "heroTag",
+          "type": "Object"
+        },
+        "backgroundColor": {
+          "name": "backgroundColor",
+          "type": "Color"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "TextField",
+      "class": "TextField",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "controller": {
+          "name": "controller",
+          "type": "TextEditingController"
+        },
+        "decoration": {
+          "name": "decoration",
+          "type": "InputDecoration"
+        },
+        "keyboardType": {
+          "name": "keyboardType",
+          "type": "TextInputType"
+        },
+        "obscureText": {
+          "name": "obscureText",
+          "type": "bool"
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "bool"
+        },
+        "onChanged": {
+          "name": "onChanged",
+          "type": "ValueChanged<String>"
+        }
+      }
+    },
+    {
+      "tag": "Slider",
+      "class": "Slider",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "value": {
+          "name": "value",
+          "type": "double",
+          "required": true
+        },
+        "min": {
+          "name": "min",
+          "type": "double"
+        },
+        "max": {
+          "name": "max",
+          "type": "double"
+        },
+        "divisions": {
+          "name": "divisions",
+          "type": "int"
+        },
+        "label": {
+          "name": "label",
+          "type": "String"
+        },
+        "onChanged": {
+          "name": "onChanged",
+          "type": "ValueChanged<double>",
+          "required": true
+        }
+      }
+    },
+    {
+      "tag": "Checkbox",
+      "class": "Checkbox",
+      "import": "package:flutter/material.dart",
+      "constFriendly": true,
+      "properties": {
+        "value": {
+          "name": "value",
+          "type": "bool?",
+          "required": true
+        },
+        "onChanged": {
+          "name": "onChanged",
+          "type": "ValueChanged<bool?>"
+        },
+        "activeColor": {
+          "name": "activeColor",
+          "type": "Color"
+        },
+        "tristate": {
+          "name": "tristate",
+          "type": "bool"
+        }
+      }
+    },
+    {
+      "tag": "Switch",
+      "class": "Switch",
+      "import": "package:flutter/material.dart",
+      "constFriendly": true,
+      "properties": {
+        "value": {
+          "name": "value",
+          "type": "bool",
+          "required": true
+        },
+        "onChanged": {
+          "name": "onChanged",
+          "type": "ValueChanged<bool>",
+          "required": true
+        },
+        "activeColor": {
+          "name": "activeColor",
+          "type": "Color"
+        },
+        "inactiveThumbColor": {
+          "name": "inactiveThumbColor",
+          "type": "Color"
+        }
+      }
+    },
+    {
+      "tag": "DropdownButton",
+      "class": "DropdownButton",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "value": {
+          "name": "value",
+          "type": "dynamic"
+        },
+        "items": {
+          "name": "items",
+          "type": "List<DropdownMenuItem<dynamic>>",
+          "isList": true
+        },
+        "onChanged": {
+          "name": "onChanged",
+          "type": "ValueChanged<dynamic>"
+        },
+        "hint": {
+          "name": "hint",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "isExpanded": {
+          "name": "isExpanded",
+          "type": "bool"
+        }
+      }
+    },
+    {
+      "tag": "Form",
+      "class": "Form",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "key": {
+          "name": "key",
+          "type": "GlobalKey<FormState>"
+        },
+        "autovalidateMode": {
+          "name": "autovalidateMode",
+          "type": "AutovalidateMode"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "GestureDetector",
+      "class": "GestureDetector",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "onTap": {
+          "name": "onTap",
+          "type": "GestureTapCallback"
+        },
+        "onDoubleTap": {
+          "name": "onDoubleTap",
+          "type": "GestureTapCallback"
+        },
+        "onLongPress": {
+          "name": "onLongPress",
+          "type": "GestureLongPressCallback"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "InkWell",
+      "class": "InkWell",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "onTap": {
+          "name": "onTap",
+          "type": "GestureTapCallback"
+        },
+        "onLongPress": {
+          "name": "onLongPress",
+          "type": "GestureLongPressCallback"
+        },
+        "borderRadius": {
+          "name": "borderRadius",
+          "type": "BorderRadius"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Divider",
+      "class": "Divider",
+      "import": "package:flutter/material.dart",
+      "constFriendly": true,
+      "properties": {
+        "height": {
+          "name": "height",
+          "type": "double"
+        },
+        "thickness": {
+          "name": "thickness",
+          "type": "double"
+        },
+        "indent": {
+          "name": "indent",
+          "type": "double"
+        },
+        "endIndent": {
+          "name": "endIndent",
+          "type": "double"
+        },
+        "color": {
+          "name": "color",
+          "type": "Color"
+        }
+      }
+    },
+    {
+      "tag": "CircularProgressIndicator",
+      "class": "CircularProgressIndicator",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "value": {
+          "name": "value",
+          "type": "double"
+        },
+        "backgroundColor": {
+          "name": "backgroundColor",
+          "type": "Color"
+        },
+        "color": {
+          "name": "color",
+          "type": "Color"
+        },
+        "strokeWidth": {
+          "name": "strokeWidth",
+          "type": "double"
+        }
+      }
+    },
+    {
+      "tag": "LinearProgressIndicator",
+      "class": "LinearProgressIndicator",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "value": {
+          "name": "value",
+          "type": "double"
+        },
+        "backgroundColor": {
+          "name": "backgroundColor",
+          "type": "Color"
+        },
+        "color": {
+          "name": "color",
+          "type": "Color"
+        },
+        "minHeight": {
+          "name": "minHeight",
+          "type": "double"
+        }
+      }
+    },
+    {
+      "tag": "AlertDialog",
+      "class": "AlertDialog",
+      "import": "package:flutter/material.dart",
+      "constFriendly": false,
+      "properties": {
+        "title": {
+          "name": "title",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "content": {
+          "name": "content",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "actions": {
+          "name": "actions",
+          "type": "List<Widget>",
+          "isList": true
+        }
+      }
+    },
+    {
+      "tag": "AspectRatio",
+      "class": "AspectRatio",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "aspectRatio": {
+          "name": "aspectRatio",
+          "type": "double",
+          "required": true
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "ConstrainedBox",
+      "class": "ConstrainedBox",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "constraints": {
+          "name": "constraints",
+          "type": "BoxConstraints",
+          "required": true
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "DecoratedBox",
+      "class": "DecoratedBox",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "decoration": {
+          "name": "decoration",
+          "type": "Decoration",
+          "required": true
+        },
+        "position": {
+          "name": "position",
+          "type": "DecorationPosition"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "ClipRRect",
+      "class": "ClipRRect",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "borderRadius": {
+          "name": "borderRadius",
+          "type": "BorderRadius"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Opacity",
+      "class": "Opacity",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "opacity": {
+          "name": "opacity",
+          "type": "double",
+          "required": true
+        },
+        "alwaysIncludeSemantics": {
+          "name": "alwaysIncludeSemantics",
+          "type": "bool"
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Visibility",
+      "class": "Visibility",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": true,
+      "properties": {
+        "visible": {
+          "name": "visible",
+          "type": "bool",
+          "required": true
+        },
+        "replacement": {
+          "name": "replacement",
+          "type": "Widget",
+          "isChildProperty": true
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "Hero",
+      "class": "Hero",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "tag": {
+          "name": "tag",
+          "type": "Object",
+          "required": true
+        },
+        "child": {
+          "name": "child",
+          "type": "Widget",
+          "isChildProperty": true
+        }
+      }
+    },
+    {
+      "tag": "PageView",
+      "class": "PageView",
+      "import": "package:flutter/widgets.dart",
+      "constFriendly": false,
+      "properties": {
+        "children": {
+          "name": "children",
+          "type": "List<Widget>",
+          "isList": true
+        },
+        "controller": {
+          "name": "controller",
+          "type": "PageController"
+        },
+        "scrollDirection": {
+          "name": "scrollDirection",
+          "type": "Axis"
+        }
+      }
+    }
+  ]
+}

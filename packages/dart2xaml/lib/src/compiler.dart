@@ -9,6 +9,7 @@ import 'ast.dart';
 import 'binding_analyzer.dart';
 import 'dart_emitter.dart';
 import 'registry.dart';
+import 'source_map.dart';
 import 'viewmodel_adapter_generator.dart';
 import 'viewmodel_descriptor_builder.dart';
 import 'xaml_parser.dart';
@@ -38,6 +39,7 @@ class XamlCompilationResult {
     this.adapterCode,
     this.adapterSignature,
     this.adapterDataType,
+    this.sourceMap,
   });
 
   final XamlDocument document;
@@ -47,6 +49,7 @@ class XamlCompilationResult {
   final String? adapterCode;
   final String? adapterSignature;
   final String? adapterDataType;
+  final GeneratedSourceMap? sourceMap;
 }
 
 /// Orchestrates parsing, analysis, and emission for XAML documents.
@@ -64,10 +67,12 @@ class XamlCompiler {
     final document = parser.parse(request.source, uri: request.uri);
     final analyzer = BindingAnalyzer(registry: request.registry);
     final analyzed = analyzer.analyze(document);
-    final widgetCode = emitter.emitWidget(
+    final emission = emitter.emitWidget(
       analyzed,
       functionName: request.functionName ?? 'buildXamlWidget',
+      sourceUri: request.uri,
     );
+    final widgetCode = emission.code;
     final widgetImports = LinkedHashSet<String>.of(_defaultImports)
       ..addAll(_collectElementImports(analyzed.root));
     final vmImport = analyzed.dataType?.importUri;
@@ -94,6 +99,7 @@ class XamlCompiler {
       adapterCode: adapterCode,
       adapterSignature: adapterSignature,
       adapterDataType: adapterDataType,
+      sourceMap: emission.sourceMap,
     );
   }
 

@@ -119,7 +119,8 @@ void main() {
     final analyzed = analyzer.analyze(document);
 
     final emitter = DartEmitter();
-    final code = emitter.emitWidget(analyzed, functionName: 'buildTree');
+    final result = emitter.emitWidget(analyzed, functionName: 'buildTree');
+    final code = result.code;
 
     expect(code, contains('Widget buildTree'));
     expect(code, contains('return Column('));
@@ -149,7 +150,8 @@ void main() {
     final document = XamlParser().parse(source);
     final analyzed = analyzer.analyze(document);
     final emitter = DartEmitter();
-    final code = emitter.emitWidget(analyzed);
+    final result = emitter.emitWidget(analyzed);
+    final code = result.code;
 
     expect(code, contains('class UiFoo extends StatelessWidget'));
     expect(code, contains('final FooVm vm;'));
@@ -170,7 +172,9 @@ void main() {
     final document = XamlParser().parse(source);
     final analyzed = analyzer.analyze(document);
     final emitter = DartEmitter();
-    final code = emitter.emitWidget(analyzed, functionName: 'buildScaffold');
+    final result =
+        emitter.emitWidget(analyzed, functionName: 'buildScaffold');
+    final code = result.code;
     expect(code, contains('body: const Text('));
     expect(code, contains("data: 'Hello'"));
   });
@@ -188,7 +192,8 @@ void main() {
     final document = XamlParser().parse(source);
     final analyzed = analyzer.analyze(document);
     final emitter = DartEmitter();
-    final code = emitter.emitWidget(analyzed, functionName: 'buildHost');
+    final result = emitter.emitWidget(analyzed, functionName: 'buildHost');
+    final code = result.code;
     expect(code, contains('builder: (BuildContext context)'));
     expect(code, contains('return const Text('));
     expect(code, contains("data: 'Inner'"));
@@ -205,7 +210,8 @@ void main() {
     final document = XamlParser().parse(source);
     final analyzed = analyzer.analyze(document);
     final emitter = DartEmitter();
-    final code = emitter.emitWidget(analyzed, functionName: 'buildButton');
+    final result = emitter.emitWidget(analyzed, functionName: 'buildButton');
+    final code = result.code;
 
     expect(
       code,
@@ -224,7 +230,8 @@ void main() {
     final document = XamlParser().parse(source);
     final analyzed = analyzer.analyze(document);
     final emitter = DartEmitter();
-    final code = emitter.emitWidget(analyzed, functionName: 'buildText');
+    final result = emitter.emitWidget(analyzed, functionName: 'buildText');
+    final code = result.code;
 
     expect(
       code,
@@ -243,7 +250,8 @@ void main() {
     final document = XamlParser().parse(source);
     final analyzed = analyzer.analyze(document);
     final emitter = DartEmitter();
-    final code = emitter.emitWidget(analyzed, functionName: 'buildSlider');
+    final result = emitter.emitWidget(analyzed, functionName: 'buildSlider');
+    final code = result.code;
 
     expect(
         code,
@@ -269,10 +277,39 @@ void main() {
     final document = XamlParser().parse(source);
     final analyzed = analyzer.analyze(document);
     final emitter = DartEmitter();
-    final code = emitter.emitWidget(analyzed, functionName: 'buildAttached');
+    final result =
+        emitter.emitWidget(analyzed, functionName: 'buildAttached');
+    final code = result.code;
 
     expect(code, contains('GridPlacement('));
     expect(code, contains('row: 2'));
     expect(code, contains('column: 1'));
+  });
+
+  test('includes source map metadata for element locations', () {
+    const source = '''
+<Column xmlns="urn:flutter" xmlns:x="urn:fx">
+  <Text data="Hello" />
+  <Text data="World" />
+</Column>
+''';
+
+    final analyzer = BindingAnalyzer(registry: _registry());
+    final document = XamlParser()
+        .parse(source, uri: Uri.parse('package:app/ui/sample.xaml'));
+    final analyzed = analyzer.analyze(document);
+    final emitter = DartEmitter();
+    final result = emitter.emitWidget(
+      analyzed,
+      functionName: 'buildSample',
+      sourceUri: Uri.parse('package:app/ui/sample.xaml'),
+    );
+    final map = result.sourceMap;
+    expect(map, isNotNull);
+    expect(map!.entries, isNotEmpty);
+    final first = map.entries.first;
+    expect(first.originalUri, 'package:app/ui/sample.xaml');
+    expect(first.originalLine, greaterThan(0));
+    expect(first.generatedLine, greaterThan(0));
   });
 }

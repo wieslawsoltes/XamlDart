@@ -12,3 +12,4 @@ export 'src/xaml_parser.dart';
 export 'src/value_coercion.dart';
 export 'src/viewmodel_adapter_generator.dart';
 export 'src/viewmodel_descriptor.dart';
+export 'src/source_map.dart';

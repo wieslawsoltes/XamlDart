@@ -1,0 +1,7 @@
+.git*
+src
+**/*.ts
+node_modules
+*.log
+.vscode
+README.md
