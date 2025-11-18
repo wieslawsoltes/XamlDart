@@ -7,7 +7,7 @@ environment:
   sdk: '>=3.5.0 <4.0.0'
 dependencies:
   build: ^2.4.1
-  build_runner_core: ^7.2.11
+  build_runner_core: ^8.0.0
   args: ^2.5.0
   collection: ^1.18.0
   meta: ^1.12.0
