@@ -1,0 +1,22 @@
+name: gallery_component
+version: 0.1.0
+description: Example widget + XAML asset consumed by the widget gallery runtime bridge.
+publish_to: none
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  xaml_runtime:
+    path: ../../packages/xaml_runtime
+  xaml_runtime_loader:
+    path: ../../packages/xaml_runtime_loader
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  xaml_editor_lints:
+    path: ../../packages/lints
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sample_widget.xaml

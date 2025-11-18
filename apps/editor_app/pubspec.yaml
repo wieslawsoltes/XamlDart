@@ -1,0 +1,29 @@
+name: editor_app
+description: Flutter host shell for the XamlDart visual editor.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+  flutter: '>=3.22.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.5.1
+  hooks_riverpod: ^2.5.1
+  dart2xaml:
+    path: ../../packages/dart2xaml
+  editor_shell:
+    path: ../../packages/editor_shell
+  runtime_bridge:
+    path: ../../packages/runtime_bridge
+  xaml_editor:
+    path: ../../packages/xaml_editor
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  xaml_editor_lints:
+    path: ../../packages/lints
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/registry/flutter_core.json

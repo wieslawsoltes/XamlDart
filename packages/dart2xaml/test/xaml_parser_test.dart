@@ -18,16 +18,16 @@ void main() {
 
       final document = XamlParser().parse(source);
       expect(document.root.qualifiedName, 'urn:flutter:Page');
-      final column = document.root.children.first as ElementNode;
+      final column = document.root.children.whereType<ElementNode>().first;
       expect(column.name, 'Column');
-      final text = column.children.first as ElementNode;
+      final text = column.children.whereType<ElementNode>().first;
       final dataProperty = text.properties.firstWhere((prop) => prop.name == 'data');
       expect(dataProperty.value, isA<BindingValue>());
       final binding = (dataProperty.value as BindingValue).binding;
       expect(binding.path, 'count');
       final buttonRow = column.children.whereType<ElementNode>().last;
       expect(buttonRow.name, 'Row');
-      expect(buttonRow.children.length, 2);
+      expect(buttonRow.children.whereType<ElementNode>().length, 2);
     });
 
     test('captures element, attribute, and text locations', () {
@@ -36,18 +36,15 @@ void main() {
           '</Page>';
       final document = XamlParser().parse(source);
       expect(document.root.location.offset, 0);
-      final text = document.root.children.first as ElementNode;
+      final text = document.root.children.whereType<ElementNode>().first;
       expect(text.location.offset, source.indexOf('<Text'));
       final dataProperty = text.properties.firstWhere(
         (prop) => prop.name == 'data',
       );
-      expect(
-        dataProperty.location.offset,
-        source.indexOf('data='),
-      );
+      expect(dataProperty.location.offset, source.indexOf('data='));
       final textNode = text.children.whereType<TextNode>().first;
-      expect(textNode.text.trim(), 'hi');
-      expect(textNode.location.offset, source.indexOf('hi'));
+      expect(textNode.text, ' hi ');
+      expect(textNode.location.offset, source.indexOf(' hi '));
     });
 
     test('records property elements as separate nodes', () {
@@ -61,12 +58,12 @@ void main() {
 </Page>
 ''';
       final document = XamlParser().parse(source);
-      final grid = document.root.children.first as ElementNode;
+      final grid = document.root.children.whereType<ElementNode>().first;
       expect(grid.propertyElements.length, 1);
       final rowDefinitions = grid.propertyElements.first;
       expect(rowDefinitions.name, 'RowDefinitions');
       expect(rowDefinitions.ownerName, 'Grid');
-      expect(rowDefinitions.children.single, isA<ElementNode>());
+      expect(rowDefinitions.children.whereType<ElementNode>().single, isA<ElementNode>());
     });
 
     test('preserves namespace prefix for directive elements', () {
@@ -78,7 +75,7 @@ void main() {
 </Page>
 ''';
       final document = XamlParser().parse(source);
-      final directive = document.root.children.first as ElementNode;
+      final directive = document.root.children.whereType<ElementNode>().first;
       expect(directive.isDirective, isTrue);
       expect(directive.namespacePrefix, 'x');
       expect(directive.namespaceUri, 'urn:fx');

@@ -1,0 +1,7 @@
+name: xamldart_workspace
+description: Workspace-level pubspec for the XamlDart monorepo.
+publish_to: none
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  melos: ^3.4.0

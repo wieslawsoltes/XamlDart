@@ -1,5 +1,7 @@
 # XamlDart Implementation Plan
 
+Implementation runbooks, Melos commands, and workspace conventions referenced throughout this plan are documented in `docs/workspace_scaffolding.md`.
+
 1. [ ] **Phase 1 – Flutter-First XAML Dialect & Registry**
    1.1 [x] Lock down the Flutter-first XAML grammar, namespaces (`urn:flutter`, `urn:fx`), markup extensions (`{bind}`, `{wire}`, `{res}`, `{val}`, `{anim}`), and metadata tags (`x:Class`, `x:DataType`, `x:Name`, `x:If`, `x:For`).
    1.2 [x] Define a versioned Widget Registry schema (YAML/JSON) that maps tag names to Dart constructors, parameters, default values, const eligibility, and attached-property shims (e.g., `Grid.row`).

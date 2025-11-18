@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "layout": {
+    "panes": {
+      "toolbox": {"width": 320},
+      "canvas": {"flex": 1},
+      "propertyGrid": {"width": 360},
+      "bindingPanel": {"width": 380},
+      "preview": {"height": 280}
+    },
+    "theme": "system",
+    "device": "iphone-15-pro"
+  },
+  "selection": {
+    "lockedNodes": [],
+    "bookmarks": []
+  },
+  "collaboration": {
+    "role": "designer",
+    "commentFilters": []
+  }
+}

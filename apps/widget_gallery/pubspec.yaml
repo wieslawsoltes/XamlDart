@@ -1,0 +1,27 @@
+name: widget_gallery
+description: Storybook-style gallery showcasing editor components and runtime bridge scenarios.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+  flutter: '>=3.22.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.5.1
+  runtime_bridge:
+    path: ../../packages/runtime_bridge
+  xaml_editor:
+    path: ../../packages/xaml_editor
+  mvvm_support:
+    path: ../../packages/mvvm_support
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  golden_toolkit: ^0.15.0
+  xaml_editor_lints:
+    path: ../../packages/lints
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/stories/

@@ -1,0 +1,54 @@
+name: xamldart_workspace
+
+packages:
+  - apps/**
+  - examples/**
+  - packages/**
+  - tooling/xaml_preview_host
+
+command:
+  bootstrap:
+    usePubspecOverrides: true
+
+scripts:
+  bootstrap:
+    description: Install dependencies for every package in the workspace.
+    run: melos bootstrap
+  gen:
+    description: Run build_runner for every package that depends on it.
+    run: >-
+      melos exec --fail-fast --depends-on build_runner --
+        dart run build_runner build --delete-conflicting-outputs
+  gen:watch:
+    description: Run build_runner in watch mode for active packages.
+    run: >-
+      melos exec --fail-fast --depends-on build_runner --
+        dart run build_runner watch --delete-conflicting-outputs
+  format:
+    description: Format Dart & Flutter code across apps, packages, and tooling.
+    run: >-
+      melos exec --fail-fast -- "dart format --fix ."
+  format:check:
+    description: Validate formatting without modifying files.
+    run: >-
+      melos exec --fail-fast -- "dart format --output=none --set-exit-if-changed ."
+  analyze:
+    description: Run static analysis for Flutter targets.
+    run: |
+      melos exec --fail-fast --flutter -- flutter analyze
+      melos run analyze:dart
+  analyze:dart:
+    description: Run `dart analyze` for non-Flutter packages.
+    run: >-
+      melos exec --fail-fast --no-flutter --
+        dart analyze .
+  test:
+    description: Execute unit tests across all packages with a test target.
+    run: |
+      melos exec --fail-fast --flutter --dir-exists test -- flutter test
+      melos exec --fail-fast --no-flutter --dir-exists test -- dart test
+  schema:
+    description: Generate widget/metadata schema artifacts through dart2xaml builders.
+    run: >-
+      melos exec --scope generate_schema_cli --
+        dart run bin/generate_schema.dart

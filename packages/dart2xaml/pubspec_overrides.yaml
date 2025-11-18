@@ -1,0 +1,4 @@
+# melos_managed_dependency_overrides: xaml_editor_lints
+dependency_overrides:
+  xaml_editor_lints:
+    path: ../lints

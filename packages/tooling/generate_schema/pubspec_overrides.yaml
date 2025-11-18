@@ -1,0 +1,6 @@
+# melos_managed_dependency_overrides: dart2xaml,xaml_editor_lints
+dependency_overrides:
+  dart2xaml:
+    path: ../../dart2xaml
+  xaml_editor_lints:
+    path: ../../lints

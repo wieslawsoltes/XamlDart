@@ -1,0 +1,72 @@
+name: Web Release
+
+on:
+  push:
+    tags:
+      - 'web-v*'
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  MELOS_VERSION: 3.4.0
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install Melos
+        run: |
+          dart pub global activate melos $MELOS_VERSION
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
+
+      - name: Bootstrap workspace
+        run: melos bootstrap
+
+      - name: Build web bundle
+        working-directory: apps/editor_app
+        run: flutter build web --release --dart-define=CI_BUILD=true
+
+      - name: Archive web build
+        run: |
+          cd apps/editor_app/build
+          zip -r "$RUNNER_TEMP/editor-app-web.zip" web
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-app-web
+          path: ${{ runner.temp }}/editor-app-web.zip
+
+      - name: Publish to npm (optional)
+        if: secrets.NPM_TOKEN != ''
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          cd apps/editor_app/build/web
+          if [ ! -f package.json ]; then
+            echo "package.json not found in build/web – skipping npm publish."
+            exit 0
+          fi
+          npm config set '//registry.npmjs.org/:_authToken' "$NPM_TOKEN"
+          npm publish --access public
+
+      - name: Draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: ${{ runner.temp }}/editor-app-web.zip
+          tag_name: ${{ github.ref_name }}
+          name: Web ${{ github.ref_name }}

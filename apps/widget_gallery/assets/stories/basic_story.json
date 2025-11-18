@@ -1,0 +1,6 @@
+{
+  "id": "basic-column",
+  "title": "Basic Column",
+  "description": "Demonstrates binding the runtime preview to the DocumentService snapshot.",
+  "xaml": "<Column><TextBlock Text=\"Hello Gallery\" /></Column>"
+}

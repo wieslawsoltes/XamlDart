@@ -1,0 +1,10 @@
+# melos_managed_dependency_overrides: dart2xaml,xaml_editor_lints,xaml_runtime,xaml_runtime_loader
+dependency_overrides:
+  dart2xaml:
+    path: ../../packages/dart2xaml
+  xaml_editor_lints:
+    path: ../../packages/lints
+  xaml_runtime:
+    path: ../../packages/xaml_runtime
+  xaml_runtime_loader:
+    path: ../../packages/xaml_runtime_loader

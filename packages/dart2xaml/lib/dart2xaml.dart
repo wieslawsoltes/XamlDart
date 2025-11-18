@@ -9,6 +9,8 @@ export 'src/registry.dart';
 export 'src/runtime_base.dart';
 export 'src/markup_extension_parser.dart';
 export 'src/xaml_parser.dart';
+export 'src/xaml_writer.dart';
+export 'src/schema_diff.dart';
 export 'src/value_coercion.dart';
 export 'src/viewmodel_adapter_generator.dart';
 export 'src/viewmodel_descriptor.dart';

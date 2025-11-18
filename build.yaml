@@ -1,0 +1,14 @@
+global_options:
+  freezed|freezed:
+    runs_before:
+      - json_serializable|json_serializable
+  json_serializable|json_serializable:
+    options:
+      explicit_to_json: true
+  riverpod_generator|riverpod:
+    options:
+      provider_name_case_style: camelCase
+  dart2xaml|xaml_builder:
+    options:
+      emit_schema_artifacts: true
+      schema_output: build/schemas

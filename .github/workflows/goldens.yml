@@ -1,0 +1,58 @@
+name: Golden Tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      update_goldens:
+        description: 'Update golden masters instead of verifying'
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+    paths:
+      - 'packages/**/test/**'
+      - 'apps/**/test/**'
+      - 'tooling/**/test/**'
+      - '.github/workflows/goldens.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  goldens:
+    runs-on: ubuntu-latest
+    env:
+      UPDATE_GOLDENS: ${{ github.event.inputs.update_goldens == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install Melos
+        run: |
+          dart pub global activate melos 3.4.0
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
+
+      - name: Bootstrap workspace
+        run: melos bootstrap
+
+      - name: Run golden tests
+        run: |
+          if [ "$UPDATE_GOLDENS" = "true" ]; then
+            melos exec --fail-fast --flutter --dir-exists test -- \
+              flutter test --update-goldens --tags=golden
+          else
+            melos exec --fail-fast --flutter --dir-exists test -- \
+              flutter test --tags=golden
+          fi
+
+      - name: Upload golden failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: '**/failures/**'
+          if-no-files-found: ignore

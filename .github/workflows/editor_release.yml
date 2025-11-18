@@ -1,0 +1,96 @@
+name: Editor Release
+
+on:
+  push:
+    tags:
+      - 'editor-v*'
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  MELOS_VERSION: 3.4.0
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS
+            os: macos-latest
+            flutter_target: macos
+            artifact_path: apps/editor_app/build/macos/Build/Products/Release
+            artifact_name: editor-app-macos
+          - label: Linux
+            os: ubuntu-latest
+            flutter_target: linux
+            artifact_path: apps/editor_app/build/linux/x64/release/bundle
+            artifact_name: editor-app-linux
+          - label: Windows
+            os: windows-latest
+            flutter_target: windows
+            artifact_path: apps\editor_app\build\windows\x64\runner\Release
+            artifact_name: editor-app-windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install Melos
+        run: |
+          dart pub global activate melos $MELOS_VERSION
+          echo "$HOME/.pub-cache/bin" >> $GITHUB_PATH
+
+      - name: Bootstrap workspace
+        run: melos bootstrap
+
+      - name: Build editor
+        working-directory: apps/editor_app
+        run: flutter build ${{ matrix.flutter_target }} --release --dart-define=CI_BUILD=true
+
+      - name: Package artifact (Unix)
+        if: matrix.os != 'windows-latest'
+        run: |
+          ARCHIVE="$RUNNER_TEMP/${{ matrix.artifact_name }}.zip"
+          cd ${{ github.workspace }}
+          zip -r "$ARCHIVE" "${{ matrix.artifact_path }}"
+
+      - name: Package artifact (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP '${{ matrix.artifact_name }}.zip'
+          Compress-Archive -Path '${{ matrix.artifact_path }}' -DestinationPath $archive -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ runner.temp }}/${{ matrix.artifact_name }}.zip
+
+  draft-release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: artifacts/**/*.zip
+          tag_name: ${{ github.ref_name }}
+          name: Editor ${{ github.ref_name }}

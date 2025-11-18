@@ -195,16 +195,15 @@ class _XamlAstBuilder {
     if (_stack.isEmpty) {
       return;
     }
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) {
+    if (raw.isEmpty) {
       return;
     }
-    final absoluteStart = _trimmedStart(raw, start);
-    final absoluteEnd = absoluteStart + trimmed.length;
+    final absoluteStart = start ?? 0;
+    final absoluteEnd = stop ?? (absoluteStart + raw.length);
     final location = _createLocation(absoluteStart, absoluteEnd);
     _stack.last.children.add(
       TextNode(
-        text: trimmed,
+        text: raw,
         location: location,
       ),
     );
@@ -344,19 +343,6 @@ class _XamlAstBuilder {
       column: position.column,
       length: stop - start,
     );
-  }
-
-  int _trimmedStart(String value, int? start) {
-    final offset = start ?? 0;
-    var relative = 0;
-    while (relative < value.length) {
-      final code = value.codeUnitAt(relative);
-      if (!_isWhitespace(code)) {
-        break;
-      }
-      relative++;
-    }
-    return offset + relative;
   }
 
   static bool _isNamespaceAttribute(String name) =>

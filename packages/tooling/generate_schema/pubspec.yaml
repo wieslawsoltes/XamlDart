@@ -1,0 +1,14 @@
+name: generate_schema_cli
+description: CLI for running dart2xaml schema and registry generators.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  args: ^2.5.0
+  path: ^1.9.0
+  dart2xaml:
+    path: ../../dart2xaml
+dev_dependencies:
+  xaml_editor_lints:
+    path: ../../lints

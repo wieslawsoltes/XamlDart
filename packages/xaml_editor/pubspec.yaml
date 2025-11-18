@@ -1,0 +1,16 @@
+name: xaml_editor
+description: Domain services, commands, and overlays powering the Flutter XAML editor experience.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  collection: ^1.18.0
+  meta: ^1.12.0
+  riverpod: ^2.5.1
+  dart2xaml:
+    path: ../dart2xaml
+dev_dependencies:
+  test: ^1.25.0
+  xaml_editor_lints:
+    path: ../lints

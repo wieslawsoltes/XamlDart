@@ -107,6 +107,8 @@ class PropertyMetadata {
     this.attachedWrapperImport,
     this.attachedChildParameter,
     this.attachedValueParameter,
+    this.defaultValue,
+    this.enumValues = const [],
   });
 
   final String name;
@@ -121,6 +123,8 @@ class PropertyMetadata {
   final String? attachedWrapperImport;
   final String? attachedChildParameter;
   final String? attachedValueParameter;
+  final String? defaultValue;
+  final List<String> enumValues;
 
   Map<String, Object?> toJson() => <String, Object?>{
         'name': name,
@@ -135,6 +139,8 @@ class PropertyMetadata {
         'attachedWrapperImport': attachedWrapperImport,
         'attachedChildParameter': attachedChildParameter,
         'attachedValueParameter': attachedValueParameter,
+        'defaultValue': defaultValue,
+        'enumValues': enumValues,
       };
 
   static PropertyMetadata fromJson(Map<String, Object?> json) {
@@ -151,6 +157,11 @@ class PropertyMetadata {
       attachedWrapperImport: json['attachedWrapperImport'] as String?,
       attachedChildParameter: json['attachedChildParameter'] as String?,
       attachedValueParameter: json['attachedValueParameter'] as String?,
+      defaultValue: json['defaultValue'] as String?,
+      enumValues: (json['enumValues'] as List?)
+              ?.whereType<String>()
+              .toList(growable: false) ??
+          const [],
     );
   }
 }
