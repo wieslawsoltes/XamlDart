@@ -45,7 +45,7 @@ jobs:
           zip -r "$RUNNER_TEMP/editor-app-web.zip" web
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: editor-app-web
           path: ${{ runner.temp }}/editor-app-web.zip

@@ -74,7 +74,7 @@ jobs:
           Compress-Archive -Path '${{ matrix.artifact_path }}' -DestinationPath $archive -Force
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ runner.temp }}/${{ matrix.artifact_name }}.zip
