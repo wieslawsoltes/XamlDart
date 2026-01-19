@@ -10,7 +10,7 @@ dependencies:
   build_runner_core: ^7.2.11
   args: ^2.5.0
   collection: ^1.18.0
-  meta: ^1.12.0
+  meta: ^1.18.0
   path: ^1.9.0
   crypto: ^3.0.7
   xml: ^6.5.0
